@@ -34,7 +34,7 @@
     "@noble/secp256k1": "2.2.3",
     "@tetherto/wdk-failover-provider": "1.0.0-beta.2",
     "@tetherto/wdk-wallet": "1.0.0-beta.26",
-    "bare-node-runtime": "^1.5.2",
+    "bare-wdk-runtime": "^3.0.2",
     "bip39": "3.1.0",
     "ethers": "6.17.0",
     "sodium-universal": "5.0.1"
