@@ -329,14 +329,7 @@ Notes for advanced usage: a `SeedSignerEvm` sits exactly at the path you give it
 - **Ethereum Mainnet** and testnets (Sepolia)
 - **Layer 2 Networks**: Arbitrum, Optimism, Base
 - **Other EVM Chains**: Polygon, Avalanche C-Chain, and any EVM-compatible chain
-- **Zero (LayerZero)**: Interop Zone mainnet, chain ID 33002, gas paid in ZRO
-
-```javascript
-const wallet = new WalletManagerEvm(seedPhrase, {
-  provider: 'https://rpc.evm.zero.layerzero.network', // rate-limited; Alchemy also serves Zero
-  chainId: 33002
-})
-```
+- **Zero (LayerZero)**: Interop Zone mainnet and testnet
 
 ## Documentation
 
