@@ -14,7 +14,7 @@
 
 'use strict'
 
-import { WalletAccountReadOnly, NoSuchElementError, ProviderRequiredError, ValueError } from '@tetherto/wdk-wallet'
+import { IWalletAccountReadOnly, WalletAccountReadOnly, NoSuchElementError, ProviderRequiredError, ValueError, NotImplementedError } from '@tetherto/wdk-wallet'
 
 import { BrowserProvider, Contract, Interface, isError, isHexString, JsonRpcProvider, Network, Signature, toQuantity, verifyMessage, verifyTypedData } from 'ethers'
 
@@ -100,6 +100,116 @@ const DELEGATION_DESIGNATOR_PREFIX = '0xef0100'
 
 const DELEGATION_DESIGNATOR_LENGTH = 48
 
+/** @interface */
+export class IWalletAccountReadOnlyEvm extends IWalletAccountReadOnly {
+  /**
+   * The network the account interacts with.
+   *
+   * @type {'evm'}
+   */
+  get network () {
+    throw new NotImplementedError('network')
+  }
+
+  /**
+   * Verifies a typed data signature.
+   *
+   * @param {TypedData} typedData - The typed data to verify.
+   * @param {string} signature - The signature to verify.
+   * @returns {Promise<boolean>} True if the signature is valid.
+   */
+  async verifyTypedData (typedData, signature) {
+    throw new NotImplementedError('verifyTypedData(typedData, signature)')
+  }
+
+  /**
+   * Returns the current allowance for the given token and spender.
+   *
+   * @param {string} token The token's address.
+   * @param {string} spender The spender's address.
+   * @returns {Promise<bigint>} The allowance.
+   * @throws {InvalidTokenError} If the token is not a valid ERC 20 token's address.
+   * @throws {ProviderRequiredError} If the method requires a provider.
+   * @throws {ProviderError} If the provider fails to fetch the allowance for the given token and spender.
+   */
+  async getAllowance (token, spender) {
+    throw new NotImplementedError('getAllowance(token, spender)')
+  }
+
+  /**
+   * Returns a transaction's receipt.
+   *
+   * @deprecated Use {@link getTransaction} instead, which returns a normalized, finality-based receipt. The native receipt fields remain available on each module's extended return type.
+   * @param {string} hash - The transaction's hash.
+   * @returns {Promise<EvmTransactionReceipt | null>} The receipt, or null if the transaction has not been included in a block yet.
+   * @throws {ValueError} If the hash is not valid.
+   * @throws {ProviderRequiredError} If the method requires a provider.
+   * @throws {ProviderError} If the provider fails to fetch the transaction's receipt.
+   */
+  async getTransactionReceipt (hash) {
+    throw new NotImplementedError('getTransactionReceipt(hash)')
+  }
+
+  /**
+   * Returns a normalized, finality-based receipt for a transaction.
+   *
+   * @param {string} hash - The transaction's identifier (hash / signature / lt:hash).
+   * @returns {Promise<TransactionReceipt & EvmTransactionDetails>} The normalized receipt.
+   * @throws {ValueError} If the hash is not a valid identifier.
+   * @throws {NoSuchElementError} If no transaction has been found for the given hash.
+   * @throws {ProviderRequiredError} If the method requires a provider.
+   * @throws {ProviderError} If the provider fails to fetch the transaction.
+   */
+  async getTransaction (hash) {
+    throw new NotImplementedError('getTransaction(hash)')
+  }
+
+  /**
+   * Blocks until a transaction reaches a terminal state (the requested finality target or `dropped`), or times out.
+   *
+   * @param {string} hash - The transaction's identifier.
+   * @param {WaitForTransactionOptions} [options] - The wait options.
+   * @returns {Promise<TransactionReceipt & EvmTransactionDetails>} The terminal receipt: the finality target reached (inspect `success` to tell success from revert), or `dropped`.
+   * @throws {ValueError} If the hash is not a valid identifier.
+   * @throws {ProviderRequiredError} If the method requires a provider.
+   * @throws {ProviderError} If the provider fails to fetch the transaction.
+   * @throws {TimeoutError} If the operation times out.
+   */
+  async waitForTransaction (hash, options) {
+    throw new NotImplementedError('waitForTransaction(hash, options)')
+  }
+
+  /**
+   * Quotes the costs of a send transaction operation.
+   *
+   * @param {EvmTransaction} tx - The transaction.
+   * @returns {Promise<Omit<TransactionResult, 'hash'>>} The transaction's quotes.
+   * @throws {ValueError} If the transaction is not valid.
+   * @throws {ProviderRequiredError} If the method requires a provider.
+   * @throws {ProviderError} If the provider fails to estimate the costs of the transaction.
+   * @throws {TransactionError} If the transaction fails with an error.
+   */
+  async quoteSendTransaction (tx) {
+    throw new NotImplementedError('quoteSendTransaction(tx)')
+  }
+
+  /**
+   * Quotes the costs of a transfer operation.
+   *
+   * @param {EvmTransferOptions} options - The transfer's options.
+   * @returns {Promise<Omit<TransferResult, 'hash'>>} The transfer's quotes.
+   * @throws {ValueError} If the transfer options are not valid.
+   * @throws {InvalidTokenError} If the token is not a valid ERC 20 token's address.
+   * @throws {ProviderRequiredError} If the method requires a provider.
+   * @throws {ProviderError} If the provider fails to estimate the costs of the transfer.
+   * @throws {TransferError} If the transfer fails with an error.
+   */
+  async quoteTransfer (options) {
+    throw new NotImplementedError('quoteTransfer(options)')
+  }
+}
+
+/** @implements {IWalletAccountReadOnlyEvm} */
 export default class WalletAccountReadOnlyEvm extends WalletAccountReadOnly {
   /**
    * Creates a new evm read-only wallet account.
@@ -198,6 +308,15 @@ export default class WalletAccountReadOnlyEvm extends WalletAccountReadOnly {
    */
   get address () {
     return this._address
+  }
+
+  /**
+   * The network the account interacts with.
+   *
+   * @type {'evm'}
+   */
+  get network () {
+    return 'evm'
   }
 
   /**
