@@ -1,5 +1,146 @@
-/** @implements {IWalletAccount<string>} */
-export default class WalletAccountEvm extends WalletAccountReadOnlyEvm implements IWalletAccount<string> {
+/**
+ * @interface
+ * @extends {IWalletAccountReadOnlyEvm}
+ * @extends {IWalletAccount<TSignedTransaction>}
+ * @template [TSignedTransaction=unknown]
+ */
+export interface IWalletAccountEvm<TSignedTransaction = unknown> extends IWalletAccountReadOnlyEvm, IWalletAccount<TSignedTransaction> {
+    /**
+     * True if the account only provides read-only operations.
+     *
+     * @type {false}
+     */
+    get isReadOnly(): false;
+    /**
+     * The network the account interacts with.
+     *
+     * @type {'evm'}
+     */
+    get network(): "evm";
+    /**
+     * Signs typed data according to EIP-712.
+     *
+     * @param {TypedData} typedData - The typed data to sign.
+     * @returns {Promise<string>} The typed data signature.
+     * @throws {DisposalError} If the account has been disposed.
+     */
+    signTypedData(typedData: TypedData): Promise<string>;
+    /**
+     * Signs a transaction.
+     *
+     * @param {EvmTransaction} tx - The transaction to sign.
+     * @returns {Promise<TSignedTransaction>} The signed transaction.
+     * @throws {ValueError} If the transaction is not valid.
+     * @throws {DisposalError} If the account has been disposed.
+     */
+    signTransaction(tx: EvmTransaction): Promise<TSignedTransaction>;
+    /**
+     * Sends a transaction.
+     *
+     * @param {EvmTransaction | TSignedTransaction} tx - The transaction.
+     * @returns {Promise<TransactionResult>} The transaction's result.
+     * @throws {ValueError} If the transaction is not valid.
+     * @throws {ProviderRequiredError} If the method requires a provider.
+     * @throws {ProviderError} If the provider fails to perform the transaction.
+     * @throws {TransactionError} If the transaction fails with an error.
+     * @throws {MaximumFeeExceededError} If the the costs of the transaction exceeds the transaction max. fee option.
+     * @throws {DisposalError} If the account has been disposed.
+     */
+    sendTransaction(tx: EvmTransaction | TSignedTransaction): Promise<TransactionResult>;
+    /**
+     * Quotes the costs of a send transaction operation.
+     *
+     * @param {EvmTransaction | TSignedTransaction} tx - The transaction.
+     * @returns {Promise<Omit<TransactionResult, 'hash'>>} The transaction's quotes.
+     * @throws {ValueError} If the transaction is not valid.
+     * @throws {ProviderRequiredError} If the method requires a provider.
+     * @throws {ProviderError} If the provider fails to estimate the costs of the transaction.
+     * @throws {TransactionError} If the transaction fails with an error.
+     */
+    quoteSendTransaction(tx: EvmTransaction | TSignedTransaction): Promise<Omit<TransactionResult, "hash">>;
+    /**
+     * Quotes the costs of a transfer operation.
+     *
+     * @param {EvmTransferOptions} options - The transfer's options.
+     * @returns {Promise<Omit<TransferResult, 'hash'>>} The transfer's quotes.
+     * @throws {ValueError} If the transfer options are not valid.
+     * @throws {InvalidTokenError} If the token is not a valid ERC 20 token's address.
+     * @throws {ProviderRequiredError} If the method requires a provider.
+     * @throws {ProviderError} If the provider fails to estimate the costs of the transfer.
+     * @throws {TransferError} If the transfer fails with an error.
+     */
+    quoteTransfer(options: EvmTransferOptions): Promise<Omit<TransferResult, "hash">>;
+    /**
+     * Transfers a token to another address.
+     *
+     * @param {EvmTransferOptions} options - The transfer's options, including any gas overrides to carry onto the transaction.
+     * @returns {Promise<TransferResult>} The transfer's result.
+     * @throws {ValueError} If the transfer options are not valid.
+     * @throws {InvalidTokenError} If the token is not a valid ERC 20 token's address.
+     * @throws {ProviderRequiredError} If the method requires a provider.
+     * @throws {ProviderError} If the provider fails to perform the transfer.
+     * @throws {TransferError} If the transfer fails with an error.
+     * @throws {MaximumFeeExceededError} If the the costs of the transfer exceeds the transfer max. fee option.
+     * @throws {DisposalError} If the account has been disposed.
+     */
+    transfer(options: EvmTransferOptions): Promise<TransferResult>;
+    /**
+     * Approves a specific amount of tokens to a spender.
+     *
+     * @param {EvmApproveOptions} options - The approve options, including any gas overrides to carry onto the transaction.
+     * @returns {Promise<TransactionResult>} The transaction's result.
+     * @throws {ProviderRequiredError} If the wallet is not connected to a provider.
+     * @throws {ValueError} If the approve options are not valid.
+     * @throws {InvalidTokenError} If the token is not a valid ERC 20 token's address.
+     * @throws {ProviderRequiredError} If the method requires a provider.
+     * @throws {ProviderError} If the provider fails to perform the approval.
+     * @throws {TransactionError} If the approval fails with an error.
+     * @throws {DisposalError} If the account has been disposed.
+     */
+    approve(options: EvmApproveOptions): Promise<TransactionResult>;
+    /**
+     * Returns a transaction's receipt.
+     *
+     * @deprecated Use {@link getTransaction} instead, which returns a normalized, finality-based receipt. The native receipt fields remain available on each module's extended return type.
+     * @param {string} hash - The transaction's hash.
+     * @returns {Promise<EvmTransactionReceipt | null>} The receipt, or null if the transaction has not been included in a block yet.
+     * @throws {ValueError} If the hash is not valid.
+     * @throws {ProviderRequiredError} If the method requires a provider.
+     * @throws {ProviderError} If the provider fails to fetch the transaction's receipt.
+     */
+    getTransactionReceipt(hash: string): Promise<EvmTransactionReceipt | null>;
+    /**
+     * Returns a normalized, finality-based receipt for a transaction.
+     *
+     * @param {string} hash - The transaction's identifier (hash / signature / lt:hash).
+     * @returns {Promise<TransactionReceipt & EvmTransactionDetails>} The normalized receipt.
+     * @throws {ValueError} If the hash is not a valid identifier.
+     * @throws {NoSuchElementError} If no transaction has been found for the given hash.
+     * @throws {ProviderRequiredError} If the method requires a provider.
+     * @throws {ProviderError} If the provider fails to fetch the transaction.
+     */
+    getTransaction(hash: string): Promise<TransactionReceipt & EvmTransactionDetails>;
+    /**
+     * Blocks until a transaction reaches a terminal state (the requested finality target or `dropped`), or times out.
+     *
+     * @param {string} hash - The transaction's identifier.
+     * @param {WaitForTransactionOptions} [options] - The wait options.
+     * @returns {Promise<TransactionReceipt & EvmTransactionDetails>} The terminal receipt: the finality target reached (inspect `success` to tell success from revert), or `dropped`.
+     * @throws {ValueError} If the hash is not a valid identifier.
+     * @throws {ProviderRequiredError} If the method requires a provider.
+     * @throws {ProviderError} If the provider fails to fetch the transaction.
+     * @throws {TimeoutError} If the operation times out.
+     */
+    waitForTransaction(hash: string, options?: WaitForTransactionOptions): Promise<TransactionReceipt & EvmTransactionDetails>;
+    /**
+     * Returns a read-only copy of the account.
+     *
+     * @returns {Promise<IWalletAccountReadOnlyEvm>} The read-only account.
+     */
+    toReadOnlyAccount(): Promise<IWalletAccountReadOnlyEvm>;
+}
+/** @implements {IWalletAccountEvm<string>} */
+export default class WalletAccountEvm extends WalletAccountReadOnlyEvm implements IWalletAccountEvm<string> {
     /**
      * Creates a new evm wallet account from a raw private key.
      *
@@ -14,6 +155,7 @@ export default class WalletAccountEvm extends WalletAccountReadOnlyEvm implement
      * Creates a new evm wallet account from a BIP-39 seed, deriving the account's key at the
      * given BIP-44 path.
      *
+     * @overload
      * @param {string | Uint8Array} seed - A BIP-39 mnemonic seed phrase, or a raw BIP-32 master seed (16-64 bytes).
      * @param {string} path - The BIP-44 account path, relative to "m/44'/60'" (e.g. "0'/0/0").
      * @param {EvmWalletConfig} [config] - The configuration object.
@@ -23,6 +165,7 @@ export default class WalletAccountEvm extends WalletAccountReadOnlyEvm implement
     /**
      * Creates a new evm wallet account from a BIP-39 seed at path m/44'/60'/0'/0/0.
      *
+     * @overload
      * @param {string | Uint8Array} seed - A BIP-39 mnemonic seed phrase, or a raw BIP-32 master seed (16-64 bytes).
      * @param {EvmWalletConfig} [config] - The configuration object.
      * @throws {ValueError} If the given seed phrase is invalid.
@@ -31,13 +174,13 @@ export default class WalletAccountEvm extends WalletAccountReadOnlyEvm implement
     /**
      * Creates a new evm wallet account using a signer.
      *
+     * @overload
      * @param {ISignerEvm} signer - A signer implementing the EVM signer interface.
      * @param {EvmWalletConfig & SignerOptions} [config] - The configuration object.
      */
     constructor(signer: ISignerEvm, config?: EvmWalletConfig & SignerOptions);
     /**
-     * If true, disposes the signer on calls to the 'dispose' method. Always true for an
-     * account created from a seed, which owns its internally created signer.
+     * If true, disposes the signer on calls to the 'dispose' method.
      *
      * @protected
      * @type {boolean}
@@ -52,6 +195,8 @@ export default class WalletAccountEvm extends WalletAccountReadOnlyEvm implement
     protected _config: EvmWalletConfig;
     /** @private */
     private _signer;
+    /** @private */
+    private _disposed;
     /**
      * The derivation path of this account (see [BIP-44](https://github.com/bitcoin/bips/blob/master/bip-0044.mediawiki)),
      * or null if the account's signer is not bound to a BIP-44 position (e.g. private-key signers).
@@ -80,6 +225,12 @@ export default class WalletAccountEvm extends WalletAccountReadOnlyEvm implement
      * @type {boolean}
      */
     get disposed(): boolean;
+    /**
+     * True if the account only provides read-only operations.
+     *
+     * @type {false}
+     */
+    get isReadOnly(): false;
     /**
      * Returns the account's address.
      *
@@ -126,12 +277,6 @@ export default class WalletAccountEvm extends WalletAccountReadOnlyEvm implement
      * @throws {Error} If the simulation of the transaction reverts, as an ethers error with code `CALL_EXCEPTION`.
      */
     sendTransaction(tx: EvmTransaction | string): Promise<TransactionResult>;
-    /** @private */
-    private _assertMaxFee;
-    /** @private */
-    private _getPendingNonce;
-    /** @private */
-    private _sendPopulated;
     /**
      * Quotes the costs of a send transaction operation.
      *
@@ -231,6 +376,12 @@ export default class WalletAccountEvm extends WalletAccountReadOnlyEvm implement
      */
     dispose(): void;
     /** @private */
+    private _assertMaxFee;
+    /** @private */
+    private _getPendingNonce;
+    /** @private */
+    private _sendPopulated;
+    /** @private */
     private _guardDisposed;
 }
 export type ISignerEvm = import("./signers/signer-evm.js").ISignerEvm;
@@ -240,14 +391,18 @@ export type Authorization = import("ethers").Authorization;
 export type AuthorizationLike = import("ethers").AuthorizationLike;
 export type IWalletAccount<TSignedTransaction> = import("@tetherto/wdk-wallet").IWalletAccount<TSignedTransaction>;
 export type KeyPair = import("@tetherto/wdk-wallet").KeyPair;
-export type ProviderRequiredError = import("@tetherto/wdk-wallet").ProviderRequiredError;
 export type TransactionResult = import("@tetherto/wdk-wallet").TransactionResult;
 export type TransferResult = import("@tetherto/wdk-wallet").TransferResult;
+export type TransactionReceipt = import("@tetherto/wdk-wallet").TransactionReceipt;
+export type WaitForTransactionOptions = import("@tetherto/wdk-wallet").WaitForTransactionOptions;
+export type IWalletAccountReadOnlyEvm = import("./wallet-account-read-only-evm.js").IWalletAccountReadOnlyEvm;
 export type TypedData = import("./wallet-account-read-only-evm.js").TypedData;
 export type EvmTransaction = import("./wallet-account-read-only-evm.js").EvmTransaction;
 export type EvmTransferOptions = import("./wallet-account-read-only-evm.js").EvmTransferOptions;
 export type EvmGasOverrides = import("./wallet-account-read-only-evm.js").EvmGasOverrides;
 export type EvmWalletConfig = import("./wallet-account-read-only-evm.js").EvmWalletConfig;
+export type EvmTransactionReceipt = import("./wallet-account-read-only-evm.js").EvmTransactionReceipt;
+export type EvmTransactionDetails = import("./wallet-account-read-only-evm.js").EvmTransactionDetails;
 export type ApproveOptions = {
     /**
      * - The address of the token to approve.
@@ -262,14 +417,14 @@ export type ApproveOptions = {
      */
     amount: number | bigint;
 };
+/**
+ * The options of a token approval, extended with the optional gas overrides of an evm transaction.
+ */
+export type EvmApproveOptions = ApproveOptions & EvmGasOverrides;
 export type SignerOptions = {
     /**
      * - If true, wipes the signer given at construction on calls to the 'dispose' method.
      */
     shouldWipeSignerOnDisposal?: boolean;
 };
-/**
- * The options of a token approval, extended with the optional gas overrides of an evm transaction.
- */
-export type EvmApproveOptions = ApproveOptions & EvmGasOverrides;
 import WalletAccountReadOnlyEvm from './wallet-account-read-only-evm.js';
