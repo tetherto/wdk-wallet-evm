@@ -1,11 +1,17 @@
 /** @interface */
 export interface IWalletAccountReadOnlyEvm extends IWalletAccountReadOnly {
     /**
-     * The network the account interacts with.
+     * The blockchain the account interacts with.
      *
      * @type {'evm'}
      */
-    get network(): "evm";
+    get blockchain(): "evm";
+    /**
+     * Returns true if the account also includes signing operations.
+     *
+     * @returns {this is IWalletAccountEvm} True if the account also includes signing operations.
+     */
+    isFullAccount(): this is IWalletAccountEvm;
     /**
      * Verifies a typed data signature.
      *
@@ -169,11 +175,29 @@ export default class WalletAccountReadOnlyEvm extends WalletAccountReadOnly impl
      */
     get address(): string | undefined;
     /**
-     * The network the account interacts with.
+     * The account's configuration.
+     *
+     * @type {Readonly<Omit<EvmWalletConfig, 'transferMaxFee' | 'transactionMaxFee'>>}
+     */
+    get config(): Readonly<Omit<EvmWalletConfig, "transferMaxFee" | "transactionMaxFee">>;
+    /**
+     * The blockchain the account interacts with.
      *
      * @type {'evm'}
      */
-    get network(): "evm";
+    get blockchain(): "evm";
+    /**
+     * The provider the account uses to interact with the network. Undefined if the account isn't connected to any provider.
+     *
+     * @type {Provider | undefined}
+     */
+    get provider(): Provider | undefined;
+    /**
+     * Returns true if the account also includes signing operations.
+     *
+     * @returns {this is WalletAccountEvm} True if the account also includes signing operations.
+     */
+    isFullAccount(): this is WalletAccountEvm;
     /**
      * Returns the account's eth balance.
      *
@@ -331,6 +355,8 @@ export type TransferResult = import("@tetherto/wdk-wallet").TransferResult;
 export type TransactionReceipt = import("@tetherto/wdk-wallet").TransactionReceipt;
 export type WaitForTransactionOptions = import("@tetherto/wdk-wallet").WaitForTransactionOptions;
 export type TransferOptions = import("@tetherto/wdk-wallet").TransferOptions;
+export type IWalletAccountEvm = import("./wallet-account-evm.js").IWalletAccountEvm;
+export type WalletAccountEvm = import("./wallet-account-evm.js").default;
 /**
  * The EVM-specific fields added to a normalized transaction receipt.
  */

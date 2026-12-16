@@ -38,6 +38,9 @@ import FailoverProvider from '@tetherto/wdk-failover-provider'
 /** @typedef {import('@tetherto/wdk-wallet').WaitForTransactionOptions} WaitForTransactionOptions */
 /** @typedef {import('@tetherto/wdk-wallet').TransferOptions} TransferOptions */
 
+/** @typedef {import('./wallet-account-evm.js').IWalletAccountEvm} IWalletAccountEvm */
+/** @typedef {import('./wallet-account-evm.js').default} WalletAccountEvm */
+
 /**
  * The EVM-specific fields added to a normalized transaction receipt.
  *
@@ -103,12 +106,21 @@ const DELEGATION_DESIGNATOR_LENGTH = 48
 /** @interface */
 export class IWalletAccountReadOnlyEvm extends IWalletAccountReadOnly {
   /**
-   * The network the account interacts with.
+   * The blockchain the account interacts with.
    *
    * @type {'evm'}
    */
-  get network () {
-    throw new NotImplementedError('network')
+  get blockchain () {
+    throw new NotImplementedError('blockchain')
+  }
+
+  /**
+   * Returns true if the account also includes signing operations.
+   *
+   * @returns {this is IWalletAccountEvm} True if the account also includes signing operations.
+   */
+  isFullAccount () {
+    throw new NotImplementedError('isFullAccount()')
   }
 
   /**
@@ -311,12 +323,39 @@ export default class WalletAccountReadOnlyEvm extends WalletAccountReadOnly {
   }
 
   /**
-   * The network the account interacts with.
+   * The account's configuration.
+   *
+   * @type {Readonly<Omit<EvmWalletConfig, 'transferMaxFee' | 'transactionMaxFee'>>}
+   */
+  get config () {
+    return super.config
+  }
+
+  /**
+   * The blockchain the account interacts with.
    *
    * @type {'evm'}
    */
-  get network () {
+  get blockchain () {
     return 'evm'
+  }
+
+  /**
+   * The provider the account uses to interact with the network. Undefined if the account isn't connected to any provider.
+   *
+   * @type {Provider | undefined}
+   */
+  get provider () {
+    return this._provider
+  }
+
+  /**
+   * Returns true if the account also includes signing operations.
+   *
+   * @returns {this is WalletAccountEvm} True if the account also includes signing operations.
+   */
+  isFullAccount () {
+    return false
   }
 
   /**

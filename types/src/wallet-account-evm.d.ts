@@ -4,19 +4,19 @@
  * @extends {IWalletAccount<TSignedTransaction>}
  * @template [TSignedTransaction=unknown]
  */
-export interface IWalletAccountEvm<TSignedTransaction = unknown> extends IWalletAccountReadOnlyEvm, IWalletAccount<TSignedTransaction> {
+export interface IWalletAccountEvm<TSignedTransaction = unknown> extends IWalletAccountReadOnlyEvm, IWalletAccount<TSignedTransaction>  {
     /**
-     * True if the account only provides read-only operations.
-     *
-     * @type {false}
-     */
-    get isReadOnly(): false;
-    /**
-     * The network the account interacts with.
+     * The blockchain the account interacts with.
      *
      * @type {'evm'}
      */
-    get network(): "evm";
+    get blockchain(): "evm";
+    /**
+     * Returns true if the account also includes signing operations.
+     *
+     * @returns {this is IWalletAccountEvm} True if the account also includes signing operations.
+     */
+    isFullAccount(): this is IWalletAccountEvm;
     /**
      * Signs typed data according to EIP-712.
      *
@@ -190,13 +190,19 @@ export default class WalletAccountEvm extends WalletAccountReadOnlyEvm implement
      * The wallet account configuration.
      *
      * @protected
-     * @type {EvmWalletConfig}
+     * @type {EvmWalletConfig & SignerOptions}
      */
-    protected _config: EvmWalletConfig;
+    protected _config: EvmWalletConfig & SignerOptions;
     /** @private */
     private _signer;
     /** @private */
     private _disposed;
+    /**
+     * The account's configuration.
+     *
+     * @type {Readonly<EvmWalletConfig & SignerOptions>}
+     */
+    get config(): Readonly<EvmWalletConfig & SignerOptions>;
     /**
      * The derivation path of this account (see [BIP-44](https://github.com/bitcoin/bips/blob/master/bip-0044.mediawiki)),
      * or null if the account's signer is not bound to a BIP-44 position (e.g. private-key signers).
@@ -226,11 +232,11 @@ export default class WalletAccountEvm extends WalletAccountReadOnlyEvm implement
      */
     get disposed(): boolean;
     /**
-     * True if the account only provides read-only operations.
+     * Returns true if the account also includes signing operations.
      *
-     * @type {false}
+     * @returns {this is WalletAccountEvm} True if the account also includes signing operations.
      */
-    get isReadOnly(): false;
+    isFullAccount (): this is WalletAccountEvm;
     /**
      * Returns the account's address.
      *

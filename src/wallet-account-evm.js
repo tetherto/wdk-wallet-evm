@@ -23,7 +23,6 @@ import WalletAccountReadOnlyEvm from './wallet-account-read-only-evm.js'
 import SeedSignerEvm, { BIP_44_ETH_DERIVATION_PATH_PREFIX } from './signers/seed-signer-evm.js'
 import PrivateKeySignerEvm from './signers/private-key-signer-evm.js'
 
-/** @typedef {import('./signers/signer-evm.js').ISignerEvm} ISignerEvm */
 /** @typedef {import('ethers').HDNodeWallet} HDNodeWallet */
 /** @typedef {import('ethers').AuthorizationRequest} AuthorizationRequest */
 /** @typedef {import('ethers').Authorization} Authorization */
@@ -45,6 +44,8 @@ import PrivateKeySignerEvm from './signers/private-key-signer-evm.js'
 /** @typedef {import('./wallet-account-read-only-evm.js').EvmWalletConfig} EvmWalletConfig */
 /** @typedef {import('./wallet-account-read-only-evm.js').EvmTransactionReceipt} EvmTransactionReceipt */
 /** @typedef {import('./wallet-account-read-only-evm.js').EvmTransactionDetails} EvmTransactionDetails */
+
+/** @typedef {import('./signers/signer-evm.js').ISignerEvm} ISignerEvm */
 
 /**
  * @typedef {Object} ApproveOptions
@@ -84,21 +85,21 @@ const DELEGATION_TX_GAS_LIMIT = 100_000
  */
 export class IWalletAccountEvm {
   /**
-   * True if the account only provides read-only operations.
-   *
-   * @type {false}
-   */
-  get isReadOnly () {
-    throw new NotImplementedError('isReadOnly')
-  }
-
-  /**
-   * The network the account interacts with.
+   * The blockchain the account interacts with.
    *
    * @type {'evm'}
    */
-  get network () {
-    throw new NotImplementedError('network')
+  get blockchain () {
+    throw new NotImplementedError('blockchain')
+  }
+
+  /**
+   * Returns true if the account also includes signing operations.
+   *
+   * @returns {this is IWalletAccountEvm} True if the account also includes signing operations.
+   */
+  isFullAccount () {
+    throw new NotImplementedError('isFullAccount()')
   }
 
   /**
@@ -310,7 +311,7 @@ export default class WalletAccountEvm extends WalletAccountReadOnlyEvm {
      * The wallet account configuration.
      *
      * @protected
-     * @type {EvmWalletConfig}
+     * @type {EvmWalletConfig & SignerOptions}
      */
     this._config = configuration
 
@@ -319,6 +320,15 @@ export default class WalletAccountEvm extends WalletAccountReadOnlyEvm {
 
     /** @private */
     this._disposed = false
+  }
+
+  /**
+   * The account's configuration.
+   *
+   * @type {Readonly<EvmWalletConfig & SignerOptions>}
+   */
+  get config () {
+    return super.config
   }
 
   /**
@@ -359,15 +369,6 @@ export default class WalletAccountEvm extends WalletAccountReadOnlyEvm {
   }
 
   /**
-   * True if the account only provides read-only operations.
-   *
-   * @type {false}
-   */
-  get isReadOnly () {
-    return false
-  }
-
-  /**
    * Creates a new evm wallet account from a raw private key.
    *
    * @param {string | Uint8Array} privateKey - The raw private key (hex string with or without 0x, or 32 bytes).
@@ -377,6 +378,15 @@ export default class WalletAccountEvm extends WalletAccountReadOnlyEvm {
   static fromPrivateKey (privateKey, config = {}) {
     const signer = new PrivateKeySignerEvm(privateKey)
     return new WalletAccountEvm(signer, { ...config, shouldWipeSignerOnDisposal: true })
+  }
+
+  /**
+   * Returns true if the account also includes signing operations.
+   *
+   * @returns {this is WalletAccountEvm} True if the account also includes signing operations.
+   */
+  isFullAccount () {
+    return true
   }
 
   /**

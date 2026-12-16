@@ -1,6 +1,6 @@
 import { AbiCoder, Interface, toQuantity } from 'ethers'
 
-import { describe, expect, jest, test } from '@jest/globals'
+import { describe, expect, it, jest, test } from '@jest/globals'
 
 import { WalletAccountReadOnlyEvm } from '../index.js'
 import { NoSuchElementError, ProviderRequiredError, ValueError } from '@tetherto/wdk-wallet'
@@ -82,6 +82,28 @@ describe('WalletAccountReadOnlyEvm', () => {
 
       expect(balance).toBe(DUMMY_BALANCE)
       expect(provider.request).not.toHaveBeenCalledWith(expect.objectContaining({ method: 'eth_chainId' }))
+    })
+  })
+
+  describe('blockchain', () => {
+    test('should return "evm"', () => {
+      expect(account.blockchain).toBe('evm')
+    })
+  })
+
+  describe('provider', () => {
+    test('should return the provider of the account', () => {
+      const providerMock = jest.fn()
+
+      const account = new WalletAccountReadOnlyEvm(ADDRESS, { provider: providerMock })
+
+      expect(account.provider).toEqual(providerMock)
+    })
+  })
+
+  describe('isFullAccount', () => {
+    test('should return false', () => {
+      expect(account.isFullAccount()).toBe(false)
     })
   })
 
