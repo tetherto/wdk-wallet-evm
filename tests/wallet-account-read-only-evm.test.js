@@ -85,9 +85,9 @@ describe('WalletAccountReadOnlyEvm', () => {
     })
   })
 
-  describe('blockchain', () => {
+  describe('blockchainType', () => {
     test('should return "evm"', () => {
-      expect(account.blockchain).toBe('evm')
+      expect(account.blockchainType).toBe('evm')
     })
   })
 

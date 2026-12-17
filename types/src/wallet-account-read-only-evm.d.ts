@@ -5,7 +5,7 @@ export interface IWalletAccountReadOnlyEvm extends IWalletAccountReadOnly {
      *
      * @type {'evm'}
      */
-    get blockchain(): "evm";
+    get blockchainType(): "evm";
     /**
      * Returns true if the account also includes signing operations.
      *
@@ -185,7 +185,7 @@ export default class WalletAccountReadOnlyEvm extends WalletAccountReadOnly impl
      *
      * @type {'evm'}
      */
-    get blockchain(): "evm";
+    get blockchainType(): "evm";
     /**
      * The provider the account uses to interact with the network. Undefined if the account isn't connected to any provider.
      *

@@ -89,8 +89,8 @@ export class IWalletAccountEvm {
    *
    * @type {'evm'}
    */
-  get blockchain () {
-    throw new NotImplementedError('blockchain')
+  get blockchainType () {
+    throw new NotImplementedError('blockchainType')
   }
 
   /**

@@ -110,8 +110,8 @@ export class IWalletAccountReadOnlyEvm extends IWalletAccountReadOnly {
    *
    * @type {'evm'}
    */
-  get blockchain () {
-    throw new NotImplementedError('blockchain')
+  get blockchainType () {
+    throw new NotImplementedError('blockchainType')
   }
 
   /**
@@ -336,7 +336,7 @@ export default class WalletAccountReadOnlyEvm extends WalletAccountReadOnly {
    *
    * @type {'evm'}
    */
-  get blockchain () {
+  get blockchainType () {
     return 'evm'
   }
 

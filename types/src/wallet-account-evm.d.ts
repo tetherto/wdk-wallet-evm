@@ -10,7 +10,7 @@ export interface IWalletAccountEvm<TSignedTransaction = unknown> extends IWallet
      *
      * @type {'evm'}
      */
-    get blockchain(): "evm";
+    get blockchainType(): "evm";
     /**
      * Returns true if the account also includes signing operations.
      *
