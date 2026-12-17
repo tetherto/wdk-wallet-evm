@@ -1,7 +1,7 @@
 /** @interface */
 export interface IWalletAccountReadOnlyEvm extends IWalletAccountReadOnly {
     /**
-     * The blockchain the account interacts with.
+     * The type of blockchain the account interacts with (e.g., 'evm', 'bitcoin', 'solana').
      *
      * @type {'evm'}
      */
@@ -181,7 +181,7 @@ export default class WalletAccountReadOnlyEvm extends WalletAccountReadOnly impl
      */
     get config(): Readonly<Omit<EvmWalletConfig, "transferMaxFee" | "transactionMaxFee">>;
     /**
-     * The blockchain the account interacts with.
+     * The type of blockchain the account interacts with (e.g., 'evm', 'bitcoin', 'solana').
      *
      * @type {'evm'}
      */

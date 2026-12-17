@@ -85,7 +85,7 @@ const DELEGATION_TX_GAS_LIMIT = 100_000
  */
 export class IWalletAccountEvm {
   /**
-   * The blockchain the account interacts with.
+   * The type of blockchain the account interacts with.
    *
    * @type {'evm'}
    */

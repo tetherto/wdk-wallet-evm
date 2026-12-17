@@ -106,7 +106,7 @@ const DELEGATION_DESIGNATOR_LENGTH = 48
 /** @interface */
 export class IWalletAccountReadOnlyEvm extends IWalletAccountReadOnly {
   /**
-   * The blockchain the account interacts with.
+   * The type of blockchain the account interacts with (e.g., 'evm', 'bitcoin', 'solana').
    *
    * @type {'evm'}
    */
@@ -332,7 +332,7 @@ export default class WalletAccountReadOnlyEvm extends WalletAccountReadOnly {
   }
 
   /**
-   * The blockchain the account interacts with.
+   * The type of blockchain the account interacts with (e.g., 'evm', 'bitcoin', 'solana').
    *
    * @type {'evm'}
    */

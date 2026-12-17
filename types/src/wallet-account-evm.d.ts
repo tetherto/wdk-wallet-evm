@@ -6,7 +6,7 @@
  */
 export interface IWalletAccountEvm<TSignedTransaction = unknown> extends IWalletAccountReadOnlyEvm, IWalletAccount<TSignedTransaction>  {
     /**
-     * The blockchain the account interacts with.
+     * The type of blockchain the account interacts with (e.g., 'evm', 'bitcoin', 'solana').
      *
      * @type {'evm'}
      */
