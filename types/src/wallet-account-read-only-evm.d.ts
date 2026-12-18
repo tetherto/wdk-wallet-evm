@@ -23,8 +23,8 @@ export interface IWalletAccountReadOnlyEvm extends IWalletAccountReadOnly {
     /**
      * Returns the current allowance for the given token and spender.
      *
-     * @param {string} token The token's address.
-     * @param {string} spender The spender's address.
+     * @param {string} token - The token's address.
+     * @param {string} spender - The spender's address.
      * @returns {Promise<bigint>} The allowance.
      * @throws {InvalidTokenError} If the token is not a valid ERC 20 token's address.
      * @throws {ProviderRequiredError} If the method requires a provider.
@@ -193,6 +193,12 @@ export default class WalletAccountReadOnlyEvm extends WalletAccountReadOnly impl
      */
     get provider(): Provider | undefined;
     /**
+     * Overrides the base default to allow for slower EVM inclusion and confirmation.
+     *
+     * @type {number}
+     */
+    get defaultWaitTimeout(): number;
+    /**
      * Returns true if the account also includes signing operations.
      *
      * @returns {this is WalletAccountEvm} True if the account also includes signing operations.
@@ -275,31 +281,9 @@ export default class WalletAccountReadOnlyEvm extends WalletAccountReadOnly impl
      */
     waitForTransaction(hash: string, options?: WaitForTransactionOptions): Promise<TransactionReceipt & EvmTransactionDetails>;
     /**
-     * Returns whether a block is at or below the chain's `finalized` block. Chains that don't support the tag are treated as not finalized.
-     *
-     * @protected
-     * @param {number} blockNumber - The block number to check.
-     * @returns {Promise<boolean>} True if the block is finalized.
-     */
-    protected _isFinalized(blockNumber: number): Promise<boolean>;
-    /**
-     * Returns whether an unmined transaction has been replaced, i.e. its sender's mined nonce has already advanced past the transaction's nonce.
-     *
-     * @protected
-     * @param {EvmTransactionResponse} transaction - The unmined transaction.
-     * @returns {Promise<boolean>} True if the transaction's nonce slot is already taken.
-     */
-    protected _isReplaced(transaction: EvmTransactionResponse): Promise<boolean>;
-    /**
-     * Overrides the base default to allow for slower EVM inclusion and confirmation.
-     *
-     * @type {number}
-     */
-    get defaultWaitTimeout(): number;
-    /**
      * Returns the current allowance for the given token and spender.
-     * @param {string} token The token's address.
-     * @param {string} spender The spender's address.
+     * @param {string} token - The token's address.
+     * @param {string} spender - The spender's address.
      * @returns {Promise<bigint>} The allowance.
      * @throws {ProviderRequiredError} If the wallet is not connected to a provider.
      */
@@ -336,6 +320,22 @@ export default class WalletAccountReadOnlyEvm extends WalletAccountReadOnly impl
      * @returns {Promise<bigint>} The gas units the simulated transaction consumed.
      */
     protected _estimateGas(tx: EvmTransactionRequest): Promise<bigint>;
+    /**
+     * Returns whether a block is at or below the chain's `finalized` block. Chains that don't support the tag are treated as not finalized.
+     *
+     * @protected
+     * @param {number} blockNumber - The block number to check.
+     * @returns {Promise<boolean>} True if the block is finalized.
+     */
+    protected _isFinalized(blockNumber: number): Promise<boolean>;
+    /**
+     * Returns whether an unmined transaction has been replaced, i.e. its sender's mined nonce has already advanced past the transaction's nonce.
+     *
+     * @protected
+     * @param {EvmTransactionResponse} transaction - The unmined transaction.
+     * @returns {Promise<boolean>} True if the transaction's nonce slot is already taken.
+     */
+    protected _isReplaced(transaction: EvmTransactionResponse): Promise<boolean>;
     /** @private */
     private _estimateGasWithAuthList;
     /** @private */

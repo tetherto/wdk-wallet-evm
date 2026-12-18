@@ -85,7 +85,7 @@ const DELEGATION_TX_GAS_LIMIT = 100_000
  */
 export class IWalletAccountEvm {
   /**
-   * The type of blockchain the account interacts with.
+   * The type of blockchain the account interacts with (e.g., 'evm', 'bitcoin', 'solana').
    *
    * @type {'evm'}
    */
@@ -134,7 +134,7 @@ export class IWalletAccountEvm {
    * @throws {ProviderRequiredError} If the method requires a provider.
    * @throws {ProviderError} If the provider fails to perform the transaction.
    * @throws {TransactionError} If the transaction fails with an error.
-   * @throws {MaximumFeeExceededError} If the the costs of the transaction exceeds the transaction max. fee option.
+   * @throws {MaximumFeeExceededError} If the costs of the transaction exceeds the transaction max. fee option.
    * @throws {DisposalError} If the account has been disposed.
    */
   async sendTransaction (tx) {
@@ -180,7 +180,7 @@ export class IWalletAccountEvm {
    * @throws {ProviderRequiredError} If the method requires a provider.
    * @throws {ProviderError} If the provider fails to perform the transfer.
    * @throws {TransferError} If the transfer fails with an error.
-   * @throws {MaximumFeeExceededError} If the the costs of the transfer exceeds the transfer max. fee option.
+   * @throws {MaximumFeeExceededError} If the costs of the transfer exceeds the transfer max. fee option.
    * @throws {DisposalError} If the account has been disposed.
    */
   async transfer (options) {
@@ -192,7 +192,6 @@ export class IWalletAccountEvm {
    *
    * @param {EvmApproveOptions} options - The approve options, including any gas overrides to carry onto the transaction.
    * @returns {Promise<TransactionResult>} The transaction's result.
-   * @throws {ProviderRequiredError} If the wallet is not connected to a provider.
    * @throws {ValueError} If the approve options are not valid.
    * @throws {InvalidTokenError} If the token is not a valid ERC 20 token's address.
    * @throws {ProviderRequiredError} If the method requires a provider.

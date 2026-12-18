@@ -1,6 +1,6 @@
 import { AbiCoder, Interface, toQuantity } from 'ethers'
 
-import { describe, expect, it, jest, test } from '@jest/globals'
+import { describe, expect, jest, test } from '@jest/globals'
 
 import { WalletAccountReadOnlyEvm } from '../index.js'
 import { NoSuchElementError, ProviderRequiredError, ValueError } from '@tetherto/wdk-wallet'

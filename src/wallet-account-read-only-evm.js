@@ -137,8 +137,8 @@ export class IWalletAccountReadOnlyEvm extends IWalletAccountReadOnly {
   /**
    * Returns the current allowance for the given token and spender.
    *
-   * @param {string} token The token's address.
-   * @param {string} spender The spender's address.
+   * @param {string} token - The token's address.
+   * @param {string} spender - The spender's address.
    * @returns {Promise<bigint>} The allowance.
    * @throws {InvalidTokenError} If the token is not a valid ERC 20 token's address.
    * @throws {ProviderRequiredError} If the method requires a provider.
@@ -660,8 +660,8 @@ export default class WalletAccountReadOnlyEvm extends WalletAccountReadOnly {
 
   /**
    * Returns the current allowance for the given token and spender.
-   * @param {string} token The token's address.
-   * @param {string} spender The spender's address.
+   * @param {string} token - The token's address.
+   * @param {string} spender - The spender's address.
    * @returns {Promise<bigint>} The allowance.
    * @throws {ProviderRequiredError} If the wallet is not connected to a provider.
    */

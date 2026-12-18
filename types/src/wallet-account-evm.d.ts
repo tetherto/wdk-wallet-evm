@@ -43,7 +43,7 @@ export interface IWalletAccountEvm<TSignedTransaction = unknown> extends IWallet
      * @throws {ProviderRequiredError} If the method requires a provider.
      * @throws {ProviderError} If the provider fails to perform the transaction.
      * @throws {TransactionError} If the transaction fails with an error.
-     * @throws {MaximumFeeExceededError} If the the costs of the transaction exceeds the transaction max. fee option.
+     * @throws {MaximumFeeExceededError} If the costs of the transaction exceeds the transaction max. fee option.
      * @throws {DisposalError} If the account has been disposed.
      */
     sendTransaction(tx: EvmTransaction | TSignedTransaction): Promise<TransactionResult>;
@@ -80,7 +80,7 @@ export interface IWalletAccountEvm<TSignedTransaction = unknown> extends IWallet
      * @throws {ProviderRequiredError} If the method requires a provider.
      * @throws {ProviderError} If the provider fails to perform the transfer.
      * @throws {TransferError} If the transfer fails with an error.
-     * @throws {MaximumFeeExceededError} If the the costs of the transfer exceeds the transfer max. fee option.
+     * @throws {MaximumFeeExceededError} If the costs of the transfer exceeds the transfer max. fee option.
      * @throws {DisposalError} If the account has been disposed.
      */
     transfer(options: EvmTransferOptions): Promise<TransferResult>;
@@ -89,7 +89,6 @@ export interface IWalletAccountEvm<TSignedTransaction = unknown> extends IWallet
      *
      * @param {EvmApproveOptions} options - The approve options, including any gas overrides to carry onto the transaction.
      * @returns {Promise<TransactionResult>} The transaction's result.
-     * @throws {ProviderRequiredError} If the wallet is not connected to a provider.
      * @throws {ValueError} If the approve options are not valid.
      * @throws {InvalidTokenError} If the token is not a valid ERC 20 token's address.
      * @throws {ProviderRequiredError} If the method requires a provider.
