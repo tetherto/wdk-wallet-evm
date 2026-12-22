@@ -201,6 +201,12 @@ describe('WalletAccountEvm', () => {
     })
   })
 
+  describe('isFullAccount', () => {
+    test('should return true', () => {
+      expect(account.isFullAccount()).toBe(true)
+    })
+  })
+
   describe('sign', () => {
     const MESSAGE = 'Dummy message to sign.'
 
