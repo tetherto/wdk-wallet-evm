@@ -497,6 +497,48 @@ describe('WalletAccountReadOnlyEvm', () => {
       expect(info.receipt).toBeNull()
     })
 
+    test('returns confirmed instead of dropped when mined before the receipt check completes', async () => {
+      const order = []
+      const account = createAccount({
+        eth_getTransactionByHash: (params) => {
+          order.push('tx')
+          return txResponse(params)
+        },
+        eth_getTransactionCount: () => {
+          order.push('nonce')
+          return '0x1'
+        },
+        eth_getTransactionReceipt: (params) => {
+          order.push('receipt')
+          // Transaction was mined by the time nonce advanced, so a receipt check after nonce sees it.
+          return order.includes('nonce') ? receiptResponse(params) : null
+        },
+        eth_blockNumber: () => '0x69',
+        eth_getBlockByNumber: () => ({ ...DUMMY_BLOCK, number: '0x1' })
+      })
+
+      const info = await account.getTransaction(HASH)
+
+      expect(info.finality).toBe('confirmed')
+      expect(info.success).toBe(true)
+      expect(info.block).toBe(10)
+      expect(info.receipt).not.toBeNull()
+      expect(order.indexOf('nonce')).toBeLessThan(order.indexOf('receipt'))
+    })
+
+    test('returns pending when blockNumber is already set on the tx but receipt is not yet available', async () => {
+      const account = createAccount({
+        eth_getTransactionByHash: (params) => ({ ...txResponse(params), blockNumber: '0xa', blockHash: '0x' + '22'.repeat(32) }),
+        eth_getTransactionReceipt: () => null,
+        eth_getTransactionCount: () => '0x1'
+      })
+
+      const info = await account.getTransaction(HASH)
+
+      expect(info.finality).toBe('pending')
+      expect(info.receipt).toBeNull()
+    })
+
     test('stays pending when an earlier nonce is still unmined (nonce gap)', async () => {
       const account = createAccount({
         eth_getTransactionByHash: (params) => ({ ...txResponse(params), nonce: '0x5' }),

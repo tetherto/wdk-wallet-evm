@@ -408,23 +408,23 @@ export default class WalletAccountReadOnlyEvm extends WalletAccountReadOnly {
       throw new ValueError(`Invalid transaction hash: '${hash}'.`)
     }
 
-    const [transaction, receipt] = await Promise.all([
-      this._provider.getTransaction(hash),
-      this._provider.getTransactionReceipt(hash)
-    ])
+    const transaction = await this._provider.getTransaction(hash)
+
+    // Check the nonce before the receipt, so a transaction mined in between is not reported as dropped.
+    const replaced = transaction && transaction.blockNumber == null
+      ? await this._isReplaced(transaction)
+      : false
+
+    const receipt = await this._provider.getTransactionReceipt(hash)
 
     if (!transaction && !receipt) {
       throw new NoSuchElementError(`No transaction found for '${hash}'.`)
     }
 
     if (!receipt) {
-      const dropped = transaction
-        ? await this._isReplaced(transaction)
-        : false
-
       return {
         hash,
-        finality: dropped ? 'dropped' : 'pending',
+        finality: replaced ? 'dropped' : 'pending',
         confirmations: 0,
         receipt: null
       }
