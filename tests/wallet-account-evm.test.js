@@ -344,6 +344,31 @@ describe('WalletAccountEvm', () => {
 
       expect(signedTx).toBeTruthy()
     })
+
+    test('should throw if the transaction fee exceeds the transaction max fee override', async () => {
+      const promise = account.signTransaction(TRANSACTION, { transactionMaxFee: 0 })
+
+      await expect(promise).rejects.toThrow(MaximumFeeExceededError)
+      await expect(promise).rejects.toThrow('Exceeded maximum fee cost for transaction operation.')
+    })
+
+    test('should check the transaction fee against the transaction max fee override instead of the configuration', async () => {
+      const account = new WalletAccountEvm(await new SeedSignerEvm(SEED_PHRASE, "m/44'/60'").derive("0'/0/0"), {
+        provider,
+        transactionMaxFee: 0
+      })
+
+      const signedTx = await account.signTransaction(TRANSACTION, { transactionMaxFee: TRANSACTION.gasLimit * TRANSACTION.maxFeePerGas })
+
+      expect(signedTx).toBe(SIGNED_TRANSACTION)
+    })
+
+    test('should throw if the transaction max fee override is a number outside the safe integer range', async () => {
+      const promise = account.signTransaction(TRANSACTION, { transactionMaxFee: 2 ** 53 })
+
+      await expect(promise).rejects.toThrow(ValueError)
+      await expect(promise).rejects.toThrow(new ValueError('transactionMaxFee must be a bigint or a number within the safe integer range: 9007199254740992.'))
+    })
   })
 
   describe('sendTransaction', () => {
@@ -490,6 +515,55 @@ describe('WalletAccountEvm', () => {
       const result = await accountBelowLimit.sendTransaction(TRANSACTION)
 
       expect(result).toHaveProperty('hash')
+    })
+
+    test('should throw if the transaction fee exceeds the transaction max fee override', async () => {
+      const promise = account.sendTransaction({ to: SPENDER_ADDRESS, value: 1_000 }, { transactionMaxFee: MOCKED_FEE - 1n })
+
+      await expect(promise).rejects.toThrow(MaximumFeeExceededError)
+      await expect(promise).rejects.toThrow('Exceeded maximum fee cost for transaction operation.')
+      expect(provider.sentRawTransactions).toEqual([])
+    })
+
+    test('should check the transaction fee against the transaction max fee override instead of the configuration', async () => {
+      const account = new WalletAccountEvm(await new SeedSignerEvm(SEED_PHRASE, "m/44'/60'").derive("0'/0/0"), {
+        provider,
+        transactionMaxFee: 0
+      })
+
+      const { hash, fee } = await account.sendTransaction({ to: SPENDER_ADDRESS, value: 1_000 }, { transactionMaxFee: MOCKED_FEE })
+
+      expect(hash).toBe(DUMMY_TX_HASH)
+      expect(fee).toBe(MOCKED_FEE)
+    })
+
+    test('should not broadcast a signed transaction that exceeds the transaction max fee override', async () => {
+      const promise = account.sendTransaction(SIGNED_TRANSACTION, { transactionMaxFee: SIGNED_TRANSACTION_FEE - 1n })
+
+      await expect(promise).rejects.toThrow(MaximumFeeExceededError)
+      await expect(promise).rejects.toThrow('Exceeded maximum fee cost for transaction operation.')
+      expect(provider.sentRawTransactions).toEqual([])
+    })
+
+    test('should check a signed transaction against the transaction max fee override instead of the configuration', async () => {
+      const account = new WalletAccountEvm(await new SeedSignerEvm(SEED_PHRASE, "m/44'/60'").derive("0'/0/0"), {
+        provider,
+        transactionMaxFee: 0
+      })
+
+      const { hash, fee } = await account.sendTransaction(SIGNED_TRANSACTION, { transactionMaxFee: SIGNED_TRANSACTION_FEE })
+
+      expect(hash).toBe(DUMMY_TX_HASH)
+      expect(fee).toBe(SIGNED_TRANSACTION_FEE)
+      expect(provider.sentRawTransactions).toEqual([SIGNED_TRANSACTION])
+    })
+
+    test('should throw if the transaction max fee override is a number outside the safe integer range', async () => {
+      const promise = account.sendTransaction({ to: SPENDER_ADDRESS, value: 1_000 }, { transactionMaxFee: 2 ** 53 })
+
+      await expect(promise).rejects.toThrow(ValueError)
+      await expect(promise).rejects.toThrow(new ValueError('transactionMaxFee must be a bigint or a number within the safe integer range: 9007199254740992.'))
+      expect(provider.sentRawTransactions).toEqual([])
     })
 
     test('should throw if the account is not connected to a provider', async () => {
