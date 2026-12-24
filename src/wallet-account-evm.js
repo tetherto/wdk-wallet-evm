@@ -238,7 +238,7 @@ export default class WalletAccountEvm extends WalletAccountReadOnlyEvm {
       throw new ValueError('eip-4844 blob transactions are not supported')
     }
 
-    const { transactionMaxFee } = { ...this._config, ...config }
+    const transactionMaxFee = config?.transactionMaxFee ?? this._config.transactionMaxFee
 
     if (this._provider && transactionMaxFee !== undefined) {
       const { fee } = await this.quoteSendTransaction(tx)
@@ -275,7 +275,7 @@ export default class WalletAccountEvm extends WalletAccountReadOnlyEvm {
 
     assertAmount(config?.transactionMaxFee, 'transactionMaxFee')
 
-    const { transactionMaxFee } = { ...this._config, ...config }
+    const transactionMaxFee = config?.transactionMaxFee ?? this._config.transactionMaxFee
 
     const maxFeeExceededErrorMessage = 'Exceeded maximum fee cost for transaction operation.'
 

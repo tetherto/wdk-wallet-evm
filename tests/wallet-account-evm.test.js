@@ -363,6 +363,18 @@ describe('WalletAccountEvm', () => {
       expect(signedTx).toBe(SIGNED_TRANSACTION)
     })
 
+    test('should keep the transaction max fee configuration if the override is undefined', async () => {
+      const account = new WalletAccountEvm(await new SeedSignerEvm(SEED_PHRASE, "m/44'/60'").derive("0'/0/0"), {
+        provider,
+        transactionMaxFee: 0
+      })
+
+      const promise = account.signTransaction(TRANSACTION, { transactionMaxFee: undefined })
+
+      await expect(promise).rejects.toThrow(MaximumFeeExceededError)
+      await expect(promise).rejects.toThrow('Exceeded maximum fee cost for transaction operation.')
+    })
+
     test('should throw if the transaction max fee override is a number outside the safe integer range', async () => {
       const promise = account.signTransaction(TRANSACTION, { transactionMaxFee: 2 ** 53 })
 
@@ -556,6 +568,19 @@ describe('WalletAccountEvm', () => {
       expect(hash).toBe(DUMMY_TX_HASH)
       expect(fee).toBe(SIGNED_TRANSACTION_FEE)
       expect(provider.sentRawTransactions).toEqual([SIGNED_TRANSACTION])
+    })
+
+    test('should keep the transaction max fee configuration if the override is undefined', async () => {
+      const account = new WalletAccountEvm(await new SeedSignerEvm(SEED_PHRASE, "m/44'/60'").derive("0'/0/0"), {
+        provider,
+        transactionMaxFee: 0
+      })
+
+      const promise = account.sendTransaction({ to: SPENDER_ADDRESS, value: 1_000 }, { transactionMaxFee: undefined })
+
+      await expect(promise).rejects.toThrow(MaximumFeeExceededError)
+      await expect(promise).rejects.toThrow('Exceeded maximum fee cost for transaction operation.')
+      expect(provider.sentRawTransactions).toEqual([])
     })
 
     test('should throw if the transaction max fee override is a number outside the safe integer range', async () => {
