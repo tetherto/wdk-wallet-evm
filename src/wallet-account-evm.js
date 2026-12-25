@@ -221,9 +221,11 @@ export default class WalletAccountEvm extends WalletAccountReadOnlyEvm {
    *
    * If a provider is set, it also estimates the transaction's costs and checks them against the transaction max. fee option.
    *
+   * The chain id is taken from the transaction, else the wallet config, else the provider.
+   *
    * @param {EvmTransaction} tx - The transaction to sign.
    * @returns {Promise<string>} The signed transaction as a hex string.
-   * @throws {ValueError} If the transaction is an EIP-4844 (type 3) blob transaction.
+   * @throws {ValueError} If the transaction is an EIP-4844 (type 3) blob transaction, or no non-zero chain id can be determined.
    * @throws {MaximumFeeExceededError} If a provider is set, and the transaction's cost surpasses the transaction max. fee option.
    * @throws {DisposalError} If the account, or the externally supplied signer it uses, has been disposed.
    */
@@ -241,9 +243,16 @@ export default class WalletAccountEvm extends WalletAccountReadOnlyEvm {
         throw new MaximumFeeExceededError('Exceeded maximum fee cost for transaction operation.')
       }
     }
+    const chainId = tx.chainId ?? (this._config.chainId || (await this._provider?.getNetwork())?.chainId)
+
+    if (!chainId || BigInt(chainId) === 0n) {
+      throw new ValueError('A chain id is required to sign a transaction.')
+    }
+
     return await this._signer.signTransaction({
       from: await this.getAddress(),
-      ...tx
+      ...tx,
+      chainId
     })
   }
 

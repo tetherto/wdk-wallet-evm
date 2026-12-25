@@ -311,6 +311,36 @@ describe('WalletAccountEvm', () => {
       expect(signedTx).toBeTruthy()
     })
 
+    test.each([
+      ['the wallet configuration', { chainId: 10 }, 10n],
+      ['the provider', { provider: true }, 1n],
+      ['the wallet configuration over the provider', { chainId: 10, provider: true }, 10n]
+    ])('should take a missing chain id from %s', async (_, config, expectedChainId) => {
+      const configured = new WalletAccountEvm(SEED_PHRASE, "0'/0/0", {
+        ...config,
+        ...(config.provider && { provider })
+      })
+      const { chainId, ...transaction } = TRANSACTION
+
+      const signedTx = await configured.signTransaction(transaction)
+
+      expect(Transaction.from(signedTx).chainId).toBe(expectedChainId)
+    })
+
+    test.each([
+      ['no chain id can be resolved', {}],
+      ['a legacy transaction has no chain id', { type: 0, gasPrice: 2_000_000_000n }],
+      ['the chain id is 0', { chainId: 0 }]
+    ])('should throw if %s', async (_, overrides) => {
+      const offline = new WalletAccountEvm(SEED_PHRASE, "0'/0/0")
+      const { chainId, maxFeePerGas, maxPriorityFeePerGas, ...transaction } = TRANSACTION
+
+      const promise = offline.signTransaction({ ...transaction, ...overrides })
+
+      await expect(promise).rejects.toThrow(ValueError)
+      await expect(promise).rejects.toThrow('A chain id is required to sign a transaction.')
+    })
+
     test('should throw if a transaction is explicitly typed as a blob transaction', async () => {
       const promise = account.signTransaction({
         to: SPENDER_ADDRESS,
