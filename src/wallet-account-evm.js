@@ -221,11 +221,12 @@ export default class WalletAccountEvm extends WalletAccountReadOnlyEvm {
    *
    * If a provider is set, it also estimates the transaction's costs and checks them against the transaction max. fee option.
    *
-   * The chain id is taken from the transaction, else the wallet config, else the provider.
+   * The chain id is taken from the transaction if it has one, else from the wallet config if it sets a non-zero one, else from the provider.
    *
    * @param {EvmTransaction} tx - The transaction to sign.
    * @returns {Promise<string>} The signed transaction as a hex string.
-   * @throws {ValueError} If the transaction is an EIP-4844 (type 3) blob transaction, or no non-zero chain id can be determined.
+   * @throws {ValueError} If the transaction is an EIP-4844 (type 3) blob transaction.
+   * @throws {ValueError} If the resolved chain id is missing or 0.
    * @throws {MaximumFeeExceededError} If a provider is set, and the transaction's cost surpasses the transaction max. fee option.
    * @throws {DisposalError} If the account, or the externally supplied signer it uses, has been disposed.
    */
