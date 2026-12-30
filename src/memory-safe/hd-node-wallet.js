@@ -62,29 +62,25 @@ function derivePath (node, path) {
   }
 
   let result = node
-  try {
-    for (let i = 0; i < components.length; i++) {
-      const component = components[i]
+  for (let i = 0; i < components.length; i++) {
+    const component = components[i]
+    const parent = result
 
-      let next
+    try {
       if (component.match(/^[0-9]+'$/)) {
         const index = parseInt(component.substring(0, component.length - 1))
         assertArgument(index < HardenedBit, 'invalid path index', `path[${i}]`, component)
-        next = result.deriveChild(HardenedBit + index)
+        result = parent.deriveChild(HardenedBit + index)
       } else if (component.match(/^[0-9]+$/)) {
         const index = parseInt(component)
         assertArgument(index < HardenedBit, 'invalid path index', `path[${i}]`, component)
-        next = result.deriveChild(index)
+        result = parent.deriveChild(index)
       } else {
         assertArgument(false, 'invalid path component', `path[${i}]`, component)
       }
-
-      if (result !== node) result.dispose()
-      result = next
+    } finally {
+      if (parent !== node) parent.dispose()
     }
-  } catch (error) {
-    if (result !== node) result.dispose()
-    throw error
   }
 
   return result
