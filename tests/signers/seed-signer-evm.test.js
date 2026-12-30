@@ -1,6 +1,6 @@
 import * as bip39 from 'bip39'
 
-import { describe, expect, jest, test } from '@jest/globals'
+import { afterEach, beforeEach, describe, expect, jest, test } from '@jest/globals'
 
 import { DisposalError, ValueError } from '@tetherto/wdk-wallet'
 
@@ -250,6 +250,62 @@ describe('SeedSignerEvm', () => {
       eth.dispose()
       other.dispose()
       master.dispose()
+    })
+  })
+
+  describe('intermediate keys', () => {
+    const ZERO_KEY = '0'.repeat(64)
+    const COIN_PRIVATE_KEY = 'd064c4c5d6cb805657ae205a57819e7f30be39d31481c944e14ca72297c45018'
+
+    const deriveChild = MemorySafeHDNodeWallet.prototype.deriveChild
+
+    let keys
+    let deriveChildSpy
+
+    // Keeps each derived node's private key buffer, because dispose() zeroes it and then drops the reference.
+    beforeEach(() => {
+      keys = []
+      deriveChildSpy = jest.spyOn(MemorySafeHDNodeWallet.prototype, 'deriveChild').mockImplementation(function (index) {
+        const child = deriveChild.call(this, index)
+        keys.push(child.privateKeyBuffer)
+        return child
+      })
+    })
+
+    afterEach(() => {
+      deriveChildSpy.mockRestore()
+    })
+
+    test('should zero the intermediate keys when creating a signer', () => {
+      const signer = new SeedSignerEvm(VALID_SEED_PHRASE, "m/44'/60'/0'/0/0")
+
+      expect(keys.map(key => Buffer.from(key).toString('hex')))
+        .toEqual([ZERO_KEY, ZERO_KEY, ZERO_KEY, ZERO_KEY, EXPECTED_PRIVATE_KEY])
+
+      signer.dispose()
+    })
+
+    test('should zero the intermediate keys but not the signer\'s own when deriving a child', async () => {
+      const signer = new SeedSignerEvm(VALID_SEED_PHRASE, "m/44'/60'")
+      const child = await signer.derive("0'/0/0")
+
+      expect(keys.map(key => Buffer.from(key).toString('hex')))
+        .toEqual([ZERO_KEY, COIN_PRIVATE_KEY, ZERO_KEY, ZERO_KEY, EXPECTED_PRIVATE_KEY])
+
+      child.dispose()
+      signer.dispose()
+    })
+
+    test('should zero the intermediate keys but not the signer\'s own when the path is invalid', async () => {
+      const signer = new SeedSignerEvm(VALID_SEED_PHRASE, "m/44'/60'")
+
+      await expect(signer.derive("0'/0/x"))
+        .rejects.toThrow('invalid path component')
+
+      expect(keys.map(key => Buffer.from(key).toString('hex')))
+        .toEqual([ZERO_KEY, COIN_PRIVATE_KEY, ZERO_KEY, ZERO_KEY])
+
+      signer.dispose()
     })
   })
 

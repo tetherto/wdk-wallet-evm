@@ -261,6 +261,25 @@ const isValid = await readOnlyAccount.verify(message, signature)
 console.log('Signature valid:', isValid)
 ```
 
+### Using an account as an x402 signer (TypeScript)
+
+With `strict` enabled, a `WalletAccountEvm` can't be assigned directly to the `ClientEvmSigner` type from `@x402/evm`: the address and typed data types don't match. A small adapter bridges the two:
+
+```typescript
+import type { WalletAccountEvm } from '@tetherto/wdk-wallet-evm'
+import type { ClientEvmSigner } from '@x402/evm'
+
+export async function toClientEvmSigner (account: WalletAccountEvm): Promise<ClientEvmSigner> {
+  return {
+    address: await account.getAddress() as `0x${string}`,
+    signTypedData: async (typedData) =>
+      await account.signTypedData(typedData as Parameters<WalletAccountEvm['signTypedData']>[0]) as `0x${string}`
+  }
+}
+```
+
+The casts only satisfy the compiler and don't check anything at runtime. The adapter covers signing payment authorizations, not the optional `ClientEvmSigner` methods for reading contracts or sending transactions.
+
 ### Fee Management
 
 Retrieve current fee rates using `WalletManagerEvm`. Supports EIP-1559 fee model.
