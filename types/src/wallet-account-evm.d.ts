@@ -108,24 +108,28 @@ export default class WalletAccountEvm extends WalletAccountReadOnlyEvm implement
      * If a provider is set, it also estimates the transaction's costs and checks them against the transaction max. fee option.
      *
      * @param {EvmTransaction} tx - The transaction to sign.
+     * @param {Pick<EvmWalletConfig, 'transactionMaxFee'>} [config] - If set, overrides the given configuration options.
      * @returns {Promise<string>} The signed transaction as a hex string.
      * @throws {ValueError} If the transaction is an EIP-4844 (type 3) blob transaction.
+     * @throws {ValueError} If the `transactionMaxFee` override is a number outside the safe integer range.
      * @throws {MaximumFeeExceededError} If a provider is set, and the transaction's cost surpasses the transaction max. fee option.
      * @throws {DisposalError} If the account, or the externally supplied signer it uses, has been disposed.
      */
-    signTransaction(tx: EvmTransaction): Promise<string>;
+    signTransaction(tx: EvmTransaction, config?: Pick<EvmWalletConfig, "transactionMaxFee">): Promise<string>;
     /**
      * Sends a transaction.
      *
      * @param {EvmTransaction | string} tx - The transaction, or a signed raw transaction as a hex string.
+     * @param {Pick<EvmWalletConfig, 'transactionMaxFee'>} [config] - If set, overrides the given configuration options.
      * @returns {Promise<TransactionResult>} The transaction's result; the fee is the maximum cost of the transaction as signed.
      * @throws {ProviderRequiredError} If the wallet is not connected to a provider.
      * @throws {MaximumFeeExceededError} If the transaction's cost exceeds the maximum transaction fee option.
      * @throws {ValueError} If the transaction mixes fee fields that its type doesn't support, or if it is an EIP-4844 (type 3) blob transaction.
+     * @throws {ValueError} If the `transactionMaxFee` override is a number outside the safe integer range.
      * @throws {DisposalError} If the account, or the externally supplied signer it uses, has been disposed.
      * @throws {Error} If the simulation of the transaction reverts, as an ethers error with code `CALL_EXCEPTION`.
      */
-    sendTransaction(tx: EvmTransaction | string): Promise<TransactionResult>;
+    sendTransaction(tx: EvmTransaction | string, config?: Pick<EvmWalletConfig, "transactionMaxFee">): Promise<TransactionResult>;
     /** @private */
     private _assertMaxFee;
     /** @private */

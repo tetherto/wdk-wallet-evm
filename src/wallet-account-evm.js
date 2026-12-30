@@ -16,7 +16,7 @@
 
 import { Contract, VoidSigner, Transaction, ZeroAddress } from 'ethers'
 
-import { AssertionError, DisposalError, MaximumFeeExceededError, ProviderRequiredError, ValueError } from '@tetherto/wdk-wallet'
+import { AssertionError, DisposalError, MaximumFeeExceededError, ProviderRequiredError, ValueError, assertAmount } from '@tetherto/wdk-wallet'
 
 import WalletAccountReadOnlyEvm from './wallet-account-read-only-evm.js'
 
@@ -222,22 +222,28 @@ export default class WalletAccountEvm extends WalletAccountReadOnlyEvm {
    * If a provider is set, it also estimates the transaction's costs and checks them against the transaction max. fee option.
    *
    * @param {EvmTransaction} tx - The transaction to sign.
+   * @param {Pick<EvmWalletConfig, 'transactionMaxFee'>} [config] - If set, overrides the given configuration options.
    * @returns {Promise<string>} The signed transaction as a hex string.
    * @throws {ValueError} If the transaction is an EIP-4844 (type 3) blob transaction.
+   * @throws {ValueError} If the `transactionMaxFee` override is a number outside the safe integer range.
    * @throws {MaximumFeeExceededError} If a provider is set, and the transaction's cost surpasses the transaction max. fee option.
    * @throws {DisposalError} If the account, or the externally supplied signer it uses, has been disposed.
    */
-  async signTransaction (tx) {
+  async signTransaction (tx, config) {
     this._guardDisposed()
+
+    assertAmount(config?.transactionMaxFee, 'transactionMaxFee')
 
     if (WalletAccountReadOnlyEvm._isBlobTransaction(tx)) {
       throw new ValueError('eip-4844 blob transactions are not supported')
     }
 
-    if (this._provider && this._config.transactionMaxFee !== undefined) {
+    const transactionMaxFee = config?.transactionMaxFee ?? this._config.transactionMaxFee
+
+    if (this._provider && transactionMaxFee !== undefined) {
       const { fee } = await this.quoteSendTransaction(tx)
 
-      if (fee > this._config.transactionMaxFee) {
+      if (fee > transactionMaxFee) {
         throw new MaximumFeeExceededError('Exceeded maximum fee cost for transaction operation.')
       }
     }
@@ -251,32 +257,38 @@ export default class WalletAccountEvm extends WalletAccountReadOnlyEvm {
    * Sends a transaction.
    *
    * @param {EvmTransaction | string} tx - The transaction, or a signed raw transaction as a hex string.
+   * @param {Pick<EvmWalletConfig, 'transactionMaxFee'>} [config] - If set, overrides the given configuration options.
    * @returns {Promise<TransactionResult>} The transaction's result; the fee is the maximum cost of the transaction as signed.
    * @throws {ProviderRequiredError} If the wallet is not connected to a provider.
    * @throws {MaximumFeeExceededError} If the transaction's cost exceeds the maximum transaction fee option.
    * @throws {ValueError} If the transaction mixes fee fields that its type doesn't support, or if it is an EIP-4844 (type 3) blob transaction.
+   * @throws {ValueError} If the `transactionMaxFee` override is a number outside the safe integer range.
    * @throws {DisposalError} If the account, or the externally supplied signer it uses, has been disposed.
    * @throws {Error} If the simulation of the transaction reverts, as an ethers error with code `CALL_EXCEPTION`.
    */
-  async sendTransaction (tx) {
+  async sendTransaction (tx, config) {
     this._guardDisposed()
 
     if (!this._provider) {
       throw new ProviderRequiredError('The wallet must be connected to a provider to send transactions.')
     }
 
+    assertAmount(config?.transactionMaxFee, 'transactionMaxFee')
+
+    const transactionMaxFee = config?.transactionMaxFee ?? this._config.transactionMaxFee
+
     const maxFeeExceededErrorMessage = 'Exceeded maximum fee cost for transaction operation.'
 
     if (typeof tx === 'string') {
       const { fee } = await this.quoteSendTransaction(tx)
 
-      this._assertMaxFee(fee, this._config.transactionMaxFee, maxFeeExceededErrorMessage)
+      this._assertMaxFee(fee, transactionMaxFee, maxFeeExceededErrorMessage)
 
       const hash = await this._provider.send('eth_sendRawTransaction', [tx])
       return { hash, fee }
     }
 
-    return await this._sendPopulated(tx, this._config.transactionMaxFee, maxFeeExceededErrorMessage)
+    return await this._sendPopulated(tx, transactionMaxFee, maxFeeExceededErrorMessage)
   }
 
   /** @private */
