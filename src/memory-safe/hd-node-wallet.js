@@ -44,6 +44,7 @@ function serI (index, chainCode, publicKey, privateKeyBuffer) {
 
   for (let i = 24; i >= 0; i -= 8) { data[33 + (i >> 3)] = ((index >> (24 - i)) & 0xff) }
   const I = getBytes(computeHmac('sha512', chainCode, data))
+  data.fill(0)
 
   return { IL: I.slice(0, 32), IR: I.slice(32) }
 }
