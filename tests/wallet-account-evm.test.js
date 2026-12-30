@@ -314,6 +314,7 @@ describe('WalletAccountEvm', () => {
     test.each([
       ['the wallet configuration', { chainId: 10 }, 10n],
       ['the provider', { provider: true }, 1n],
+      ['the provider if the configured chain id is 0', { chainId: 0, provider: true }, 1n],
       ['the wallet configuration over the provider', { chainId: 10, provider: true }, 10n]
     ])('should take a missing chain id from %s', async (_, config, expectedChainId) => {
       const configured = new WalletAccountEvm(SEED_PHRASE, "0'/0/0", {
@@ -327,15 +328,33 @@ describe('WalletAccountEvm', () => {
       expect(Transaction.from(signedTx).chainId).toBe(expectedChainId)
     })
 
-    test.each([
-      ['no chain id can be resolved', {}],
-      ['a legacy transaction has no chain id', { type: 0, gasPrice: 2_000_000_000n }],
-      ['the chain id is 0', { chainId: 0 }]
-    ])('should throw if %s', async (_, overrides) => {
-      const offline = new WalletAccountEvm(SEED_PHRASE, "0'/0/0")
+    test('should take the chain id from the transaction over the wallet configuration', async () => {
+      const configured = new WalletAccountEvm(SEED_PHRASE, "0'/0/0", { chainId: 10 })
+
+      const signedTx = await configured.signTransaction(TRANSACTION)
+
+      expect(Transaction.from(signedTx).chainId).toBe(31_337n)
+    })
+
+    test('should sign a legacy transaction for the configured chain', async () => {
+      const configured = new WalletAccountEvm(SEED_PHRASE, "0'/0/0", { chainId: 10 })
       const { chainId, maxFeePerGas, maxPriorityFeePerGas, ...transaction } = TRANSACTION
 
-      const promise = offline.signTransaction({ ...transaction, ...overrides })
+      const signedTx = await configured.signTransaction({ ...transaction, type: 0, gasPrice: 2_000_000_000n })
+
+      expect(Transaction.from(signedTx).chainId).toBe(10n)
+    })
+
+    test.each([
+      ['no chain id can be resolved', {}, {}],
+      ['a legacy transaction has no chain id', {}, { type: 0, gasPrice: 2_000_000_000n }],
+      ["the transaction's chain id is 0, even with a configured one", { chainId: 10 }, { chainId: 0 }],
+      ['the provider reports chain id 0', { provider: createProvider({ eth_chainId: () => '0x0', net_version: () => '0' }) }, {}]
+    ])('should throw if %s', async (_, config, overrides) => {
+      const configured = new WalletAccountEvm(SEED_PHRASE, "0'/0/0", config)
+      const { chainId, maxFeePerGas, maxPriorityFeePerGas, ...transaction } = TRANSACTION
+
+      const promise = configured.signTransaction({ ...transaction, ...overrides })
 
       await expect(promise).rejects.toThrow(ValueError)
       await expect(promise).rejects.toThrow('A chain id is required to sign a transaction.')
