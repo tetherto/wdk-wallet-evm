@@ -36,7 +36,7 @@
     "@tetherto/wdk-wallet": "1.0.0-beta.28",
     "bare-wdk-runtime": "^3.0.2",
     "bip39": "3.1.0",
-    "ethers": "6.17.0",
+    "ethers": "6.18.0",
     "sodium-universal": "5.0.1"
   },
   "devDependencies": {
