@@ -1207,6 +1207,46 @@ describe('WalletAccountEvm', () => {
 
       expect(provider.sentRawTransactions).toEqual([])
     })
+
+    test('should throw before signing anything if the fee exceeds the transaction max fee configuration', async () => {
+      const signer = await new SeedSignerEvm(SEED_PHRASE, "m/44'/60'").derive("0'/0/0")
+      const signAuthorization = jest.spyOn(signer, 'signAuthorization')
+      const account = new WalletAccountEvm(signer, { provider, transactionMaxFee: MOCKED_AUTH_LIST_GAS * MOCKED_FEE_RATE - 1n })
+
+      const promise = account.delegate(DELEGATE_CONTRACT_ADDRESS)
+
+      await expect(promise).rejects.toThrow(MaximumFeeExceededError)
+      await expect(promise).rejects.toThrow('Exceeded maximum fee cost for transaction operation.')
+
+      expect(signAuthorization).not.toHaveBeenCalled()
+      expect(provider.request).not.toHaveBeenCalledWith(expect.objectContaining({ method: 'eth_estimateGas' }))
+      expect(provider.sentRawTransactions).toEqual([])
+    })
+
+    test('should send with the gas price checked before signing even if it rises afterwards', async () => {
+      let baseFeePerGas = DUMMY_BLOCK.baseFeePerGas
+
+      const eip1193 = createProvider({
+        eth_getBlockByNumber: () => ({ ...DUMMY_BLOCK, baseFeePerGas }),
+        eth_estimateGas: () => {
+          baseFeePerGas = toQuantity(BigInt(DUMMY_BLOCK.baseFeePerGas) * 2n)
+          return toQuantity(MOCKED_AUTH_LIST_GAS)
+        }
+      })
+      const account = new WalletAccountEvm(SEED_PHRASE, "0'/0/0", {
+        provider: new BrowserProvider(eip1193, undefined, { cacheTimeout: -1 }),
+        transactionMaxFee: MOCKED_AUTH_LIST_GAS * MOCKED_FEE_RATE
+      })
+
+      const { hash, fee } = await account.delegate(DELEGATE_CONTRACT_ADDRESS)
+
+      expect(hash).toBe(DUMMY_TX_HASH)
+      expect(fee).toBe(MOCKED_AUTH_LIST_GAS * MOCKED_FEE_RATE)
+
+      const transaction = Transaction.from(eip1193.sentRawTransactions[0])
+      expect(transaction.maxFeePerGas).toBe(MOCKED_FEE_RATE)
+      expect(transaction.maxPriorityFeePerGas).toBe(1_000_000_000n)
+    })
   })
 
   describe('revokeDelegation', () => {
@@ -1239,6 +1279,21 @@ describe('WalletAccountEvm', () => {
       await expect(promise).rejects.toThrow(AssertionError)
       await expect(promise).rejects.toThrow('The provider reported chain id 0, which would make the authorization valid on every chain.')
 
+      expect(provider.sentRawTransactions).toEqual([])
+    })
+
+    test('should throw before signing anything if the fee exceeds the transaction max fee configuration', async () => {
+      const signer = await new SeedSignerEvm(SEED_PHRASE, "m/44'/60'").derive("0'/0/0")
+      const signAuthorization = jest.spyOn(signer, 'signAuthorization')
+      const account = new WalletAccountEvm(signer, { provider, transactionMaxFee: MOCKED_AUTH_LIST_GAS * MOCKED_FEE_RATE - 1n })
+
+      const promise = account.revokeDelegation()
+
+      await expect(promise).rejects.toThrow(MaximumFeeExceededError)
+      await expect(promise).rejects.toThrow('Exceeded maximum fee cost for transaction operation.')
+
+      expect(signAuthorization).not.toHaveBeenCalled()
+      expect(provider.request).not.toHaveBeenCalledWith(expect.objectContaining({ method: 'eth_estimateGas' }))
       expect(provider.sentRawTransactions).toEqual([])
     })
   })

@@ -206,6 +206,9 @@ export default class WalletAccountEvm extends WalletAccountReadOnlyEvm implement
      * The chain id is taken from the wallet config, else the provider. When the config also passes a pre-built provider,
      * the configured chain id is checked against that provider's network before anything is signed.
      *
+     * The fee is checked against the transaction max. fee option before anything is signed, and the transaction is sent
+     * with the gas price that was checked.
+     *
      * If a transaction from the account is still pending, the delegation is sent after it. Nodes that allow a delegated
      * account only one in-flight transaction reject a revocation or re-delegation until that transaction is mined.
      *
@@ -213,6 +216,7 @@ export default class WalletAccountEvm extends WalletAccountReadOnlyEvm implement
      * @returns {Promise<TransactionResult>} The transaction result.
      * @throws {ProviderRequiredError} If the wallet is not connected to a provider.
      * @throws {DisposalError} If the account, or the externally supplied signer it uses, has been disposed.
+     * @throws {MaximumFeeExceededError} If the transaction's cost exceeds the maximum transaction fee option.
      * @throws {AssertionError} If the provider is on a different chain than the configured one.
      * @throws {AssertionError} If no chain id is configured and the provider reports a chain id of 0.
      */
@@ -223,6 +227,7 @@ export default class WalletAccountEvm extends WalletAccountReadOnlyEvm implement
      * @returns {Promise<TransactionResult>} The transaction result.
      * @throws {ProviderRequiredError} If the wallet is not connected to a provider.
      * @throws {DisposalError} If the account, or the externally supplied signer it uses, has been disposed.
+     * @throws {MaximumFeeExceededError} If the transaction's cost exceeds the maximum transaction fee option.
      * @throws {AssertionError} If the provider is on a different chain than the configured one.
      * @throws {AssertionError} If no chain id is configured and the provider reports a chain id of 0.
      */
