@@ -491,12 +491,15 @@ export default class WalletAccountEvm extends WalletAccountReadOnlyEvm {
   /**
    * Delegates this EOA to a smart contract via an ERC-7702 type 4 transaction.
    *
-   * The transaction is sent to the EOA itself with zero value and no data.
-   * A fixed gas limit is used because `eth_estimateGas` may revert when
-   * the delegate contract lacks a `receive`/`fallback` function.
+   * The transaction is sent to the EOA itself with zero value, no data and a fixed gas limit, without being simulated.
+   * When the delegate contract lacks a `receive`/`fallback` function, the transaction reverts on-chain but the delegation
+   * still takes effect.
    *
    * The chain id is taken from the wallet config, else the provider. When the config also passes a pre-built provider,
    * the configured chain id is checked against that provider's network before anything is signed.
+   *
+   * The fee is checked against the transaction max. fee option before anything is signed, and the transaction is sent
+   * with the gas price that was checked.
    *
    * If a transaction from the account is still pending, the delegation is sent after it. Nodes that allow a delegated
    * account only one in-flight transaction reject a revocation or re-delegation until that transaction is mined.
@@ -505,6 +508,7 @@ export default class WalletAccountEvm extends WalletAccountReadOnlyEvm {
    * @returns {Promise<TransactionResult>} The transaction result.
    * @throws {ProviderRequiredError} If the wallet is not connected to a provider.
    * @throws {DisposalError} If the account, or the externally supplied signer it uses, has been disposed.
+   * @throws {MaximumFeeExceededError} If the transaction's cost exceeds the maximum transaction fee option.
    * @throws {AssertionError} If the provider is on a different chain than the configured one.
    * @throws {AssertionError} If no chain id is configured and the provider reports a chain id of 0.
    */
@@ -526,6 +530,14 @@ export default class WalletAccountEvm extends WalletAccountReadOnlyEvm {
       }
     }
 
+    // Ethers leaves the eip-1559 fees null when the base fee is 0, as on bnb smart chain.
+    const feeData = await this._provider.getFeeData()
+    const maxFeePerGas = feeData.maxFeePerGas ?? feeData.gasPrice
+    const maxPriorityFeePerGas = feeData.maxPriorityFeePerGas ?? feeData.gasPrice
+    const fee = WalletAccountEvm._getMaxFee({ gasLimit: DELEGATION_TX_GAS_LIMIT, maxFeePerGas })
+
+    this._assertMaxFee(fee, this._config.transactionMaxFee, 'Exceeded maximum fee cost for transaction operation.')
+
     const nonce = await this._getPendingNonce(address)
 
     const auth = await this.signAuthorization({
@@ -533,15 +545,23 @@ export default class WalletAccountEvm extends WalletAccountReadOnlyEvm {
       nonce: nonce + 1
     })
 
-    return await this.sendTransaction({
+    // Not sent through sendTransaction, which would share the signed authorization with the node to estimate the gas,
+    // and throw without sending the transaction if the estimation reverts.
+    const signed = await this._signer.signTransaction({
+      from: address,
       type: 4,
-      chainId,
+      chainId: auth.chainId,
       nonce,
       to: address,
       value: 0,
       gasLimit: DELEGATION_TX_GAS_LIMIT,
+      maxFeePerGas,
+      maxPriorityFeePerGas,
       authorizationList: [auth]
     })
+    const hash = await this._provider.send('eth_sendRawTransaction', [signed])
+
+    return { hash, fee }
   }
 
   /**
@@ -550,6 +570,7 @@ export default class WalletAccountEvm extends WalletAccountReadOnlyEvm {
    * @returns {Promise<TransactionResult>} The transaction result.
    * @throws {ProviderRequiredError} If the wallet is not connected to a provider.
    * @throws {DisposalError} If the account, or the externally supplied signer it uses, has been disposed.
+   * @throws {MaximumFeeExceededError} If the transaction's cost exceeds the maximum transaction fee option.
    * @throws {AssertionError} If the provider is on a different chain than the configured one.
    * @throws {AssertionError} If no chain id is configured and the provider reports a chain id of 0.
    */
