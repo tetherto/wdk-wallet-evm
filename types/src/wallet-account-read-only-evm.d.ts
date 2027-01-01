@@ -1,12 +1,96 @@
-export default class WalletAccountReadOnlyEvm extends WalletAccountReadOnly {
+/** @interface */
+export interface IWalletAccountReadOnlyEvm extends IWalletAccountReadOnly {
     /**
-     * Extracts the gas and fee overrides set on transfer or approve options.
+     * The type of blockchain the account interacts with (e.g., 'evm', 'bitcoin', 'solana').
      *
-     * @protected
-     * @param {EvmGasOverrides} options - The options to read the overrides from.
-     * @returns {EvmGasOverrides} Only the gas and fee fields that are set on the options.
+     * @type {'evm'}
      */
-    protected static _getGasOverrides(options: EvmGasOverrides): EvmGasOverrides;
+    get blockchainType(): "evm";
+    /**
+     * Returns true if the account also includes signing operations.
+     *
+     * @returns {this is IWalletAccountEvm} True if the account also includes signing operations.
+     */
+    isFullAccount(): this is IWalletAccountEvm;
+    /**
+     * Verifies a typed data signature.
+     *
+     * @param {TypedData} typedData - The typed data to verify.
+     * @param {string} signature - The signature to verify.
+     * @returns {Promise<boolean>} True if the signature is valid.
+     */
+    verifyTypedData(typedData: TypedData, signature: string): Promise<boolean>;
+    /**
+     * Returns the current allowance for the given token and spender.
+     *
+     * @param {string} token - The token's address.
+     * @param {string} spender - The spender's address.
+     * @returns {Promise<bigint>} The allowance.
+     * @throws {InvalidTokenError} If the token is not a valid ERC 20 token's address.
+     * @throws {ProviderRequiredError} If the method requires a provider.
+     * @throws {ProviderError} If the provider fails to fetch the allowance for the given token and spender.
+     */
+    getAllowance(token: string, spender: string): Promise<bigint>;
+    /**
+     * Returns a transaction's receipt.
+     *
+     * @deprecated Use {@link getTransaction} instead, which returns a normalized, finality-based receipt. The native receipt fields remain available on each module's extended return type.
+     * @param {string} hash - The transaction's hash.
+     * @returns {Promise<EvmTransactionReceipt | null>} The receipt, or null if the transaction has not been included in a block yet.
+     * @throws {ValueError} If the hash is not valid.
+     * @throws {ProviderRequiredError} If the method requires a provider.
+     * @throws {ProviderError} If the provider fails to fetch the transaction's receipt.
+     */
+    getTransactionReceipt(hash: string): Promise<EvmTransactionReceipt | null>;
+    /**
+     * Returns a normalized, finality-based receipt for a transaction.
+     *
+     * @param {string} hash - The transaction's identifier (hash / signature / lt:hash).
+     * @returns {Promise<TransactionReceipt & EvmTransactionDetails>} The normalized receipt.
+     * @throws {ValueError} If the hash is not a valid identifier.
+     * @throws {NoSuchElementError} If no transaction has been found for the given hash.
+     * @throws {ProviderRequiredError} If the method requires a provider.
+     * @throws {ProviderError} If the provider fails to fetch the transaction.
+     */
+    getTransaction(hash: string): Promise<TransactionReceipt & EvmTransactionDetails>;
+    /**
+     * Blocks until a transaction reaches a terminal state (the requested finality target or `dropped`), or times out.
+     *
+     * @param {string} hash - The transaction's identifier.
+     * @param {WaitForTransactionOptions} [options] - The wait options.
+     * @returns {Promise<TransactionReceipt & EvmTransactionDetails>} The terminal receipt: the finality target reached (inspect `success` to tell success from revert), or `dropped`.
+     * @throws {ValueError} If the hash is not a valid identifier.
+     * @throws {ProviderRequiredError} If the method requires a provider.
+     * @throws {ProviderError} If the provider fails to fetch the transaction.
+     * @throws {TimeoutError} If the operation times out.
+     */
+    waitForTransaction(hash: string, options?: WaitForTransactionOptions): Promise<TransactionReceipt & EvmTransactionDetails>;
+    /**
+     * Quotes the costs of a send transaction operation.
+     *
+     * @param {EvmTransaction} tx - The transaction.
+     * @returns {Promise<Omit<TransactionResult, 'hash'>>} The transaction's quotes.
+     * @throws {ValueError} If the transaction is not valid.
+     * @throws {ProviderRequiredError} If the method requires a provider.
+     * @throws {ProviderError} If the provider fails to estimate the costs of the transaction.
+     * @throws {TransactionError} If the transaction fails with an error.
+     */
+    quoteSendTransaction(tx: EvmTransaction): Promise<Omit<TransactionResult, "hash">>;
+    /**
+     * Quotes the costs of a transfer operation.
+     *
+     * @param {EvmTransferOptions} options - The transfer's options.
+     * @returns {Promise<Omit<TransferResult, 'hash'>>} The transfer's quotes.
+     * @throws {ValueError} If the transfer options are not valid.
+     * @throws {InvalidTokenError} If the token is not a valid ERC 20 token's address.
+     * @throws {ProviderRequiredError} If the method requires a provider.
+     * @throws {ProviderError} If the provider fails to estimate the costs of the transfer.
+     * @throws {TransferError} If the transfer fails with an error.
+     */
+    quoteTransfer(options: EvmTransferOptions): Promise<Omit<TransferResult, "hash">>;
+}
+/** @implements {IWalletAccountReadOnlyEvm} */
+export default class WalletAccountReadOnlyEvm extends WalletAccountReadOnly implements IWalletAccountReadOnlyEvm {
     /**
      * Whether a value is an EIP-1193 provider (e.g. a browser wallet).
      *
@@ -45,6 +129,14 @@ export default class WalletAccountReadOnlyEvm extends WalletAccountReadOnly {
      */
     protected static _validateFeeFields(tx: EvmTransaction): void;
     /**
+     * Extracts the gas and fee overrides set on transfer or approve options.
+     *
+     * @protected
+     * @param {EvmGasOverrides} options - The options to read the overrides from.
+     * @returns {EvmGasOverrides} Only the gas and fee fields that are set on the options.
+     */
+    protected static _getGasOverrides(options: EvmGasOverrides): EvmGasOverrides;
+    /**
      * Returns an evm transaction to execute the given token transfer.
      *
      * @protected
@@ -82,6 +174,36 @@ export default class WalletAccountReadOnlyEvm extends WalletAccountReadOnly {
      * @type {string | undefined}
      */
     get address(): string | undefined;
+    /**
+     * The account's configuration.
+     *
+     * @type {Readonly<Omit<EvmWalletConfig, 'transferMaxFee' | 'transactionMaxFee'>>}
+     */
+    get config(): Readonly<Omit<EvmWalletConfig, "transferMaxFee" | "transactionMaxFee">>;
+    /**
+     * The type of blockchain the account interacts with (e.g., 'evm', 'bitcoin', 'solana').
+     *
+     * @type {'evm'}
+     */
+    get blockchainType(): "evm";
+    /**
+     * The provider the account uses to interact with the network. Undefined if the account isn't connected to any provider.
+     *
+     * @type {Provider | undefined}
+     */
+    get provider(): Provider | undefined;
+    /**
+     * Overrides the base default to allow for slower EVM inclusion and confirmation.
+     *
+     * @type {number}
+     */
+    get defaultWaitTimeout(): number;
+    /**
+     * Returns true if the account also includes signing operations.
+     *
+     * @returns {this is WalletAccountEvm} True if the account also includes signing operations.
+     */
+    isFullAccount(): this is WalletAccountEvm;
     /**
      * Returns the account's eth balance.
      *
@@ -159,31 +281,9 @@ export default class WalletAccountReadOnlyEvm extends WalletAccountReadOnly {
      */
     waitForTransaction(hash: string, options?: WaitForTransactionOptions): Promise<TransactionReceipt & EvmTransactionDetails>;
     /**
-     * Returns whether a block is at or below the chain's `finalized` block. Chains that don't support the tag are treated as not finalized.
-     *
-     * @protected
-     * @param {number} blockNumber - The block number to check.
-     * @returns {Promise<boolean>} True if the block is finalized.
-     */
-    protected _isFinalized(blockNumber: number): Promise<boolean>;
-    /**
-     * Returns whether an unmined transaction has been replaced, i.e. its sender's mined nonce has already advanced past the transaction's nonce.
-     *
-     * @protected
-     * @param {EvmTransactionResponse} transaction - The unmined transaction.
-     * @returns {Promise<boolean>} True if the transaction's nonce slot is already taken.
-     */
-    protected _isReplaced(transaction: EvmTransactionResponse): Promise<boolean>;
-    /**
-     * Overrides the base default to allow for slower EVM inclusion and confirmation.
-     *
-     * @type {number}
-     */
-    get defaultWaitTimeout(): number;
-    /**
      * Returns the current allowance for the given token and spender.
-     * @param {string} token The token's address.
-     * @param {string} spender The spender's address.
+     * @param {string} token - The token's address.
+     * @param {string} spender - The spender's address.
      * @returns {Promise<bigint>} The allowance.
      * @throws {ProviderRequiredError} If the wallet is not connected to a provider.
      */
@@ -211,8 +311,6 @@ export default class WalletAccountReadOnlyEvm extends WalletAccountReadOnly {
      * @throws {ProviderRequiredError} If the wallet is not connected to a provider.
      */
     getDelegation(): Promise<DelegationInfo>;
-    /** @private */
-    private _estimateGasWithAuthList;
     /**
      * Estimates the gas of a transaction by simulating it against the connected provider, using the authorization-list
      * aware estimation for ERC-7702 transactions.
@@ -222,6 +320,25 @@ export default class WalletAccountReadOnlyEvm extends WalletAccountReadOnly {
      * @returns {Promise<bigint>} The gas units the simulated transaction consumed.
      */
     protected _estimateGas(tx: EvmTransactionRequest): Promise<bigint>;
+    /**
+     * Returns whether a block is at or below the chain's `finalized` block. Chains that don't support the tag are treated as not finalized.
+     *
+     * @protected
+     * @param {number} blockNumber - The block number to check.
+     * @returns {Promise<boolean>} True if the block is finalized.
+     */
+    protected _isFinalized(blockNumber: number): Promise<boolean>;
+    /**
+     * Returns whether an unmined transaction has been replaced, i.e. its sender's mined nonce has already advanced past the transaction's nonce.
+     *
+     * @protected
+     * @param {EvmTransactionResponse} transaction - The unmined transaction.
+     * @returns {Promise<boolean>} True if the transaction's nonce slot is already taken.
+     */
+    protected _isReplaced(transaction: EvmTransactionResponse): Promise<boolean>;
+    /** @private */
+    private _estimateGasWithAuthList;
+    /** @private */
     private _getFeeRate;
 }
 export type Provider = import("ethers").Provider;
@@ -238,6 +355,8 @@ export type TransferResult = import("@tetherto/wdk-wallet").TransferResult;
 export type TransactionReceipt = import("@tetherto/wdk-wallet").TransactionReceipt;
 export type WaitForTransactionOptions = import("@tetherto/wdk-wallet").WaitForTransactionOptions;
 export type TransferOptions = import("@tetherto/wdk-wallet").TransferOptions;
+export type IWalletAccountEvm = import("./wallet-account-evm.js").IWalletAccountEvm;
+export type WalletAccountEvm = import("./wallet-account-evm.js").default;
 /**
  * The EVM-specific fields added to a normalized transaction receipt.
  */
@@ -336,7 +455,7 @@ export type EvmWalletConfig = {
      */
     provider?: string | Provider | Eip1193Provider | Array<string | Provider | Eip1193Provider>;
     /**
-     * - If set and if 'provider' is a list of urls or EIP 1193 providers, the number of additional retry attempts after the initial call fails. Total attempts = `1 + retries`. For example, `retries: 3` with 4 providers will try each provider once before throwing. If `retries` exceeds the number of providers, the failover will loop back and retry already-failed providers in round-robin order. Default: 3. 
+     * - If set and if 'provider' is a list of urls or EIP 1193 providers, the number of additional retry attempts after the initial call fails. Total attempts = `1 + retries`. For example, `retries: 3` with 4 providers will try each provider once before throwing. If `retries` exceeds the number of providers, the failover will loop back and retry already-failed providers in round-robin order. Default: 3.
      */
     retries?: number;
     /**
@@ -352,4 +471,4 @@ export type EvmWalletConfig = {
      */
     transactionMaxFee?: number | bigint;
 };
-import { WalletAccountReadOnly } from '@tetherto/wdk-wallet';
+import { WalletAccountReadOnly, IWalletAccountReadOnly } from '@tetherto/wdk-wallet';

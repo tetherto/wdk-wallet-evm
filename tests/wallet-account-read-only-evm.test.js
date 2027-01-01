@@ -85,6 +85,28 @@ describe('WalletAccountReadOnlyEvm', () => {
     })
   })
 
+  describe('blockchainType', () => {
+    test('should return "evm"', () => {
+      expect(account.blockchainType).toBe('evm')
+    })
+  })
+
+  describe('provider', () => {
+    test('should return the provider of the account', () => {
+      const providerMock = jest.fn()
+
+      const account = new WalletAccountReadOnlyEvm(ADDRESS, { provider: providerMock })
+
+      expect(account.provider).toEqual(providerMock)
+    })
+  })
+
+  describe('isFullAccount', () => {
+    test('should return false', () => {
+      expect(account.isFullAccount()).toBe(false)
+    })
+  })
+
   describe('getAddress', () => {
     test('should return the correct address', async () => {
       expect(await account.getAddress()).toBe(ADDRESS)
