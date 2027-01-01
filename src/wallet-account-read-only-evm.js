@@ -14,11 +14,12 @@
 
 'use strict'
 
-import { WalletAccountReadOnly, NoSuchElementError, ProviderError, ProviderErrorReason, ProviderRequiredError, ValueError, WdkError } from '@tetherto/wdk-wallet'
+import { WalletAccountReadOnly, NoSuchElementError, ProviderRequiredError, ValueError } from '@tetherto/wdk-wallet'
 
 import { BrowserProvider, Contract, Interface, isError, isHexString, JsonRpcProvider, Network, Signature, toQuantity, verifyMessage, verifyTypedData } from 'ethers'
 
 import { multicall } from './multicall.js'
+import { toProviderError } from './provider-error.js'
 
 import FailoverProvider from '@tetherto/wdk-failover-provider'
 
@@ -99,186 +100,6 @@ import FailoverProvider from '@tetherto/wdk-failover-provider'
 const DELEGATION_DESIGNATOR_PREFIX = '0xef0100'
 
 const DELEGATION_DESIGNATOR_LENGTH = 48
-
-const NETWORK_ERROR_CODES = new Set([
-  'ECONNREFUSED',
-  'ECONNRESET',
-  'ECONNABORTED',
-  'ENOTFOUND',
-  'EAI_AGAIN',
-  'EHOSTUNREACH',
-  'ENETUNREACH',
-  'EPIPE',
-  'ERR_SOCKET_CLOSED',
-  'UND_ERR_SOCKET',
-  'UND_ERR_ABORTED',
-  'CONNECTION_LOST'
-])
-
-const TIMEOUT_ERROR_CODES = new Set([
-  'ETIMEDOUT',
-  'ESOCKETTIMEDOUT',
-  'REQUEST_TIMEOUT',
-  'UND_ERR_CONNECT_TIMEOUT',
-  'UND_ERR_HEADERS_TIMEOUT',
-  'UND_ERR_BODY_TIMEOUT'
-])
-
-/**
- * Maps an HTTP status code to the matching provider error reason.
- *
- * @param {number | undefined} status - The HTTP status code.
- * @returns {ProviderErrorReason} The provider error reason.
- */
-function toHttpProviderErrorReason (status) {
-  switch (status) {
-    case 401:
-      return ProviderErrorReason.UNAUTHORIZED
-    case 403:
-      return ProviderErrorReason.FORBIDDEN
-    case 408:
-    case 504:
-      return ProviderErrorReason.REQUEST_TIMEOUT
-    default:
-      return ProviderErrorReason.INTERNAL_SERVER_ERROR
-  }
-}
-
-/**
- * Whether an error is a fetch network failure (`TypeError` raised by Node.js or browser `fetch`).
- *
- * @param {unknown} error - The error to inspect.
- * @returns {boolean} True if the error is a fetch network failure.
- */
-function isFetchNetworkError (error) {
-  if (!(error instanceof TypeError)) {
-    return false
-  }
-
-  return (
-    error.message === 'fetch failed' ||
-    error.message === 'Failed to fetch' ||
-    error.message === 'Load failed' ||
-    error.message.startsWith('NetworkError')
-  )
-}
-
-/**
- * Extracts a concise, non-empty message for a translated provider error.
- *
- * @param {any} error - The underlying error.
- * @param {string} fallback - Fallback message when the underlying error has none.
- * @returns {string} A non-empty error message.
- */
-function getProviderErrorMessage (error, fallback) {
-  if (typeof error.shortMessage === 'string' && error.shortMessage.length > 0) {
-    return error.shortMessage
-  }
-
-  if (typeof error.message === 'string' && error.message.length > 0) {
-    return error.message
-  }
-
-  if (typeof error.code === 'string' && error.code.length > 0) {
-    return `${fallback} (${error.code})`
-  }
-
-  return fallback
-}
-
-/**
- * Translates a provider, RPC, or transport failure into a {@link ProviderError}, preserving the original error as `cause`.
- * Returns `null` for existing WDK errors and unrecognised errors so they are rethrown unchanged.
- *
- * @param {unknown} error - The error to inspect.
- * @returns {ProviderError | null} The translated provider error, or `null` if the error should not be translated.
- */
-function toProviderError (error) {
-  if (error instanceof WdkError || !error || typeof error !== 'object') {
-    return null
-  }
-
-  if (isError(error, 'TIMEOUT')) {
-    return new ProviderError(getProviderErrorMessage(error, 'The provider request timed out.'), {
-      reason: ProviderErrorReason.REQUEST_TIMEOUT,
-      cause: error
-    })
-  }
-
-  if (isError(error, 'NETWORK_ERROR')) {
-    return new ProviderError(getProviderErrorMessage(error, 'Failed to connect to the provider.'), {
-      reason: ProviderErrorReason.NETWORK_ERROR,
-      cause: error
-    })
-  }
-
-  if (isError(error, 'SERVER_ERROR')) {
-    const status = error.response?.statusCode
-
-    return new ProviderError(getProviderErrorMessage(error, 'The provider returned an error response.'), {
-      reason: toHttpProviderErrorReason(status),
-      cause: error
-    })
-  }
-
-  if (
-    isError(error, 'BAD_DATA') ||
-    (isError(error, 'UNSUPPORTED_OPERATION') && (error.operation === 'bodyJson' || error.operation === 'bodyText'))
-  ) {
-    return new ProviderError(getProviderErrorMessage(error, 'The provider returned an invalid response.'), {
-      reason: ProviderErrorReason.INTERNAL_SERVER_ERROR,
-      cause: error
-    })
-  }
-
-  if (isError(error, 'UNKNOWN_ERROR')) {
-    const rpcCode = error.error?.code ?? error.info?.error?.code
-    let reason = ProviderErrorReason.INTERNAL_SERVER_ERROR
-
-    if (rpcCode === 4100) {
-      reason = ProviderErrorReason.UNAUTHORIZED
-    } else if (rpcCode === 4900 || rpcCode === 4901) {
-      reason = ProviderErrorReason.NETWORK_ERROR
-    }
-
-    const message = typeof error.error?.message === 'string' && error.error.message.length > 0
-      ? error.error.message
-      : getProviderErrorMessage(error, 'The provider failed to process the request.')
-
-    return new ProviderError(message, {
-      reason,
-      cause: error
-    })
-  }
-
-  const code = typeof error.code === 'string' ? error.code : undefined
-  const causeCode = typeof error.cause?.code === 'string' ? error.cause.code : undefined
-
-  if (
-    (code && TIMEOUT_ERROR_CODES.has(code)) ||
-    (causeCode && TIMEOUT_ERROR_CODES.has(causeCode)) ||
-    error.name === 'TimeoutError'
-  ) {
-    return new ProviderError(getProviderErrorMessage(error, 'The provider request timed out.'), {
-      reason: ProviderErrorReason.REQUEST_TIMEOUT,
-      cause: error
-    })
-  }
-
-  if (
-    (code && NETWORK_ERROR_CODES.has(code)) ||
-    (causeCode && NETWORK_ERROR_CODES.has(causeCode)) ||
-    error.name === 'AbortError' ||
-    isFetchNetworkError(error)
-  ) {
-    return new ProviderError(getProviderErrorMessage(error, 'Failed to connect to the provider.'), {
-      reason: ProviderErrorReason.NETWORK_ERROR,
-      cause: error
-    })
-  }
-
-  return null
-}
 
 export default class WalletAccountReadOnlyEvm extends WalletAccountReadOnly {
   /**
@@ -625,13 +446,7 @@ export default class WalletAccountReadOnlyEvm extends WalletAccountReadOnly {
         receipt
       }
     } catch (error) {
-      const providerError = toProviderError(error)
-
-      if (providerError) {
-        throw providerError
-      }
-
-      throw error
+      throw toProviderError(error) ?? error
     }
   }
 
