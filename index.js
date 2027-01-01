@@ -31,6 +31,7 @@
 /** @typedef {import('@tetherto/wdk-wallet').TransactionReceipt} TransactionReceipt */
 /** @typedef {import('@tetherto/wdk-wallet').WaitForTransactionTarget} WaitForTransactionTarget */
 /** @typedef {import('@tetherto/wdk-wallet').WaitForTransactionOptions} WaitForTransactionOptions */
+/** @typedef {import('@tetherto/wdk-wallet').ProviderErrorOptions} ProviderErrorOptions */
 
 /** @typedef {import('./src/wallet-account-read-only-evm.js').TypedData} TypedData */
 /** @typedef {import('./src/wallet-account-read-only-evm.js').DelegationInfo} DelegationInfo */
@@ -49,5 +50,20 @@ export { default } from './src/wallet-manager-evm.js'
 export { default as WalletAccountReadOnlyEvm } from './src/wallet-account-read-only-evm.js'
 
 export { default as WalletAccountEvm } from './src/wallet-account-evm.js'
+
+export {
+  AssertionError,
+  DisposalError,
+  InvalidSignerError,
+  MaximumFeeExceededError,
+  NoSuchElementError,
+  ProviderError,
+  ProviderErrorReason,
+  ProviderRequiredError,
+  TimeoutError,
+  UnsupportedOperationError,
+  ValueError,
+  WdkError
+} from '@tetherto/wdk-wallet'
 
 export { ISigner } from '@tetherto/wdk-wallet'

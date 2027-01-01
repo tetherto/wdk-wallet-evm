@@ -1,6 +1,7 @@
 export { default } from "./src/wallet-manager-evm.js";
 export { default as WalletAccountReadOnlyEvm } from "./src/wallet-account-read-only-evm.js";
 export { default as WalletAccountEvm } from "./src/wallet-account-evm.js";
+export { AssertionError, DisposalError, InvalidSignerError, MaximumFeeExceededError, NoSuchElementError, ProviderError, ProviderErrorReason, ProviderRequiredError, TimeoutError, UnsupportedOperationError, ValueError, WdkError } from "@tetherto/wdk-wallet";
 export { ISigner } from "@tetherto/wdk-wallet";
 export type TypedDataDomain = import("ethers").TypedDataDomain;
 export type TypedDataField = import("ethers").TypedDataField;
@@ -19,6 +20,7 @@ export type Finality = import("@tetherto/wdk-wallet").Finality;
 export type TransactionReceipt = import("@tetherto/wdk-wallet").TransactionReceipt;
 export type WaitForTransactionTarget = import("@tetherto/wdk-wallet").WaitForTransactionTarget;
 export type WaitForTransactionOptions = import("@tetherto/wdk-wallet").WaitForTransactionOptions;
+export type ProviderErrorOptions = import("@tetherto/wdk-wallet").ProviderErrorOptions;
 export type TypedData = import("./src/wallet-account-read-only-evm.js").TypedData;
 export type DelegationInfo = import("./src/wallet-account-read-only-evm.js").DelegationInfo;
 export type EvmTransaction = import("./src/wallet-account-read-only-evm.js").EvmTransaction;

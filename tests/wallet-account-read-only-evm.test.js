@@ -4,8 +4,7 @@ import { AbiCoder, Interface, makeError, toQuantity } from 'ethers'
 
 import { afterEach, beforeEach, describe, expect, jest, test } from '@jest/globals'
 
-import { WalletAccountReadOnlyEvm } from '../index.js'
-import { NoSuchElementError, ProviderError, ProviderErrorReason, ProviderRequiredError, ValueError } from '@tetherto/wdk-wallet'
+import { NoSuchElementError, ProviderError, ProviderErrorReason, ProviderRequiredError, ValueError, WalletAccountReadOnlyEvm } from '../index.js'
 
 const ADDRESS = '0x405005C7c4422390F4B334F64Cf20E0b767131d0'
 const TOKEN_ADDRESS = '0x4CC1D60C268B68a7019034E6dE7Fb05d82d827E0'
