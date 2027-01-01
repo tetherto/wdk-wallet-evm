@@ -1,9 +1,11 @@
-import { AbiCoder, Interface, toQuantity } from 'ethers'
+import http from 'node:http'
+
+import { AbiCoder, Interface, makeError, toQuantity } from 'ethers'
 
 import { describe, expect, jest, test } from '@jest/globals'
 
 import { WalletAccountReadOnlyEvm } from '../index.js'
-import { NoSuchElementError, ProviderRequiredError, ValueError } from '@tetherto/wdk-wallet'
+import { NoSuchElementError, NotImplementedError, ProviderError, ProviderErrorReason, ProviderRequiredError, ValueError } from '@tetherto/wdk-wallet'
 
 const ADDRESS = '0x405005C7c4422390F4B334F64Cf20E0b767131d0'
 const TOKEN_ADDRESS = '0x4CC1D60C268B68a7019034E6dE7Fb05d82d827E0'
@@ -573,6 +575,456 @@ describe('WalletAccountReadOnlyEvm', () => {
 
       await expect(promise).rejects.toThrow(ProviderRequiredError)
       await expect(promise).rejects.toThrow('The wallet must be connected to a provider to fetch transactions.')
+    })
+
+    test('translates ethers SERVER_ERROR statuses into ProviderError with preserved cause', async () => {
+      const cases = [
+        [503, ProviderErrorReason.INTERNAL_SERVER_ERROR],
+        [500, ProviderErrorReason.INTERNAL_SERVER_ERROR],
+        [401, ProviderErrorReason.UNAUTHORIZED],
+        [403, ProviderErrorReason.FORBIDDEN],
+        [408, ProviderErrorReason.REQUEST_TIMEOUT],
+        [504, ProviderErrorReason.REQUEST_TIMEOUT]
+      ]
+
+      for (const [statusCode, expectedReason] of cases) {
+        const rawError = makeError(`server response ${statusCode}`, 'SERVER_ERROR', {
+          request: 'http://127.0.0.1:8545',
+          response: { statusCode }
+        })
+        const provider = {
+          getTransaction: jest.fn().mockRejectedValue(rawError)
+        }
+        const account = new WalletAccountReadOnlyEvm(ADDRESS, { provider })
+
+        let caught
+        try {
+          await account.getTransaction(HASH)
+        } catch (error) {
+          caught = error
+        }
+
+        expect(caught).toBeInstanceOf(ProviderError)
+        expect(caught.reason).toBe(expectedReason)
+        expect(caught.cause).toBe(rawError)
+      }
+    })
+
+    test('translates ethers NETWORK_ERROR, TIMEOUT, BAD_DATA, invalid JSON, and UNKNOWN_ERROR into ProviderError', async () => {
+      const cases = [
+        [makeError('network down', 'NETWORK_ERROR', { event: 'noNetwork' }), ProviderErrorReason.NETWORK_ERROR],
+        [makeError('request timeout', 'TIMEOUT', { operation: 'request.send', reason: 'timeout' }), ProviderErrorReason.REQUEST_TIMEOUT],
+        [makeError('missing response for request', 'BAD_DATA', { value: [] }), ProviderErrorReason.INTERNAL_SERVER_ERROR],
+        [makeError('response body is not valid JSON', 'UNSUPPORTED_OPERATION', { operation: 'bodyJson' }), ProviderErrorReason.INTERNAL_SERVER_ERROR],
+        [makeError('could not coalesce error', 'UNKNOWN_ERROR', { error: { code: -32603, message: 'Internal error' } }), ProviderErrorReason.INTERNAL_SERVER_ERROR],
+        [makeError('could not coalesce error', 'UNKNOWN_ERROR', { error: { code: 4900, message: 'Disconnected' } }), ProviderErrorReason.NETWORK_ERROR],
+        [makeError('could not coalesce error', 'UNKNOWN_ERROR', { error: { code: 4100, message: 'Unauthorized' } }), ProviderErrorReason.UNAUTHORIZED]
+      ]
+
+      for (const [rawError, expectedReason] of cases) {
+        const provider = {
+          getTransaction: jest.fn().mockRejectedValue(rawError)
+        }
+        const account = new WalletAccountReadOnlyEvm(ADDRESS, { provider })
+
+        let caught
+        try {
+          await account.getTransaction(HASH)
+        } catch (error) {
+          caught = error
+        }
+
+        expect(caught).toBeInstanceOf(ProviderError)
+        expect(caught.reason).toBe(expectedReason)
+        expect(caught.cause).toBe(rawError)
+      }
+    })
+
+    test('translates raw transport and fetch failures into ProviderError with preserved cause', async () => {
+      const fetchFailed = new TypeError('fetch failed')
+      const fetchTimeout = new TypeError('fetch failed', {
+        cause: Object.assign(new Error('connect ETIMEDOUT'), { code: 'ETIMEDOUT' })
+      })
+      const connReset = Object.assign(new Error('socket hang up'), { code: 'ECONNRESET' })
+      const connRefused = Object.assign(new Error('connect ECONNREFUSED'), { code: 'ECONNREFUSED' })
+      const bareConnLost = Object.assign(new Error('CONNECTION_LOST: Socket hung up'), { code: 'CONNECTION_LOST' })
+      const bareFetchErr = Object.assign(new Error('NETWORK_ERROR: Network error'), { code: 'NETWORK_ERROR' })
+      const abortErr = Object.assign(new Error('The operation was aborted'), { name: 'AbortError' })
+      const timeoutErr = Object.assign(new Error('The operation timed out'), { name: 'TimeoutError' })
+      const aggConnRefused = Object.assign(new Error(''), { code: 'ECONNREFUSED' })
+
+      const cases = [
+        [fetchFailed, ProviderErrorReason.NETWORK_ERROR],
+        [fetchTimeout, ProviderErrorReason.REQUEST_TIMEOUT],
+        [connReset, ProviderErrorReason.NETWORK_ERROR],
+        [connRefused, ProviderErrorReason.NETWORK_ERROR],
+        [bareConnLost, ProviderErrorReason.NETWORK_ERROR],
+        [bareFetchErr, ProviderErrorReason.NETWORK_ERROR],
+        [abortErr, ProviderErrorReason.NETWORK_ERROR],
+        [timeoutErr, ProviderErrorReason.REQUEST_TIMEOUT],
+        [aggConnRefused, ProviderErrorReason.NETWORK_ERROR]
+      ]
+
+      for (const [rawError, expectedReason] of cases) {
+        const provider = {
+          getTransaction: jest.fn().mockRejectedValue(rawError)
+        }
+        const account = new WalletAccountReadOnlyEvm(ADDRESS, { provider })
+
+        let caught
+        try {
+          await account.getTransaction(HASH)
+        } catch (error) {
+          caught = error
+        }
+
+        expect(caught).toBeInstanceOf(ProviderError)
+        expect(caught.reason).toBe(expectedReason)
+        expect(caught.cause).toBe(rawError)
+        expect(caught.message.length).toBeGreaterThan(0)
+      }
+    })
+
+    test('translates provider errors thrown during _isReplaced, getTransactionReceipt, receipt.confirmations, and _isFinalized', async () => {
+      const fetchFailed = new TypeError('fetch failed')
+      const serverError = makeError('server response 503', 'SERVER_ERROR', {
+        request: 'http://127.0.0.1:8545',
+        response: { statusCode: 503 }
+      })
+      const timeoutError = makeError('request timeout', 'TIMEOUT', {
+        operation: 'request.send',
+        reason: 'timeout'
+      })
+      const networkError = makeError('network error', 'NETWORK_ERROR', { event: 'noNetwork' })
+
+      // 1. Failure inside _isReplaced (getTransactionCount)
+      const replacedProvider = {
+        getTransaction: jest.fn().mockResolvedValue({ hash: HASH, from: ADDRESS, nonce: 0, blockNumber: null }),
+        getTransactionCount: jest.fn().mockRejectedValue(fetchFailed),
+        getTransactionReceipt: jest.fn()
+      }
+      await expect(new WalletAccountReadOnlyEvm(ADDRESS, { provider: replacedProvider }).getTransaction(HASH))
+        .rejects.toMatchObject({ name: 'ProviderError', reason: ProviderErrorReason.NETWORK_ERROR, cause: fetchFailed })
+
+      // 2. Failure inside getTransactionReceipt
+      const receiptProvider = {
+        getTransaction: jest.fn().mockResolvedValue(null),
+        getTransactionReceipt: jest.fn().mockRejectedValue(serverError)
+      }
+      await expect(new WalletAccountReadOnlyEvm(ADDRESS, { provider: receiptProvider }).getTransaction(HASH))
+        .rejects.toMatchObject({ name: 'ProviderError', reason: ProviderErrorReason.INTERNAL_SERVER_ERROR, cause: serverError })
+
+      // 3. Failure inside receipt.confirmations()
+      const confirmationsProvider = {
+        getTransaction: jest.fn().mockResolvedValue(null),
+        getTransactionReceipt: jest.fn().mockResolvedValue({
+          status: 1,
+          blockNumber: 10,
+          fee: 100n,
+          confirmations: jest.fn().mockRejectedValue(timeoutError)
+        })
+      }
+      await expect(new WalletAccountReadOnlyEvm(ADDRESS, { provider: confirmationsProvider }).getTransaction(HASH))
+        .rejects.toMatchObject({ name: 'ProviderError', reason: ProviderErrorReason.REQUEST_TIMEOUT, cause: timeoutError })
+
+      // 4. Failure inside _isFinalized (getBlock('finalized'))
+      const finalizedProvider = {
+        getTransaction: jest.fn().mockResolvedValue(null),
+        getTransactionReceipt: jest.fn().mockResolvedValue({
+          status: 1,
+          blockNumber: 10,
+          fee: 100n,
+          confirmations: jest.fn().mockResolvedValue(1)
+        }),
+        getBlock: jest.fn().mockRejectedValue(networkError)
+      }
+      await expect(new WalletAccountReadOnlyEvm(ADDRESS, { provider: finalizedProvider }).getTransaction(HASH))
+        .rejects.toMatchObject({ name: 'ProviderError', reason: ProviderErrorReason.NETWORK_ERROR, cause: networkError })
+    })
+
+    test('treats an unsupported finalized block tag as confirmed rather than throwing ProviderError', async () => {
+      const account = createAccount({
+        eth_getTransactionByHash: () => null,
+        eth_getTransactionReceipt: (params) => receiptResponse(params),
+        eth_blockNumber: () => '0xa',
+        eth_getBlockByNumber: () => {
+          throw new Error('the method eth_getBlockByNumber does not exist')
+        }
+      })
+
+      const info = await account.getTransaction(HASH)
+
+      expect(info.finality).toBe('confirmed')
+      expect(info.success).toBe(true)
+    })
+
+    test('passes pre-existing ProviderError through without double-wrapping', async () => {
+      const existingError = new ProviderError('Upstream provider failed.', {
+        reason: ProviderErrorReason.FORBIDDEN
+      })
+      const provider = {
+        getTransaction: jest.fn().mockRejectedValue(existingError)
+      }
+      const account = new WalletAccountReadOnlyEvm(ADDRESS, { provider })
+
+      let caught
+      try {
+        await account.getTransaction(HASH)
+      } catch (error) {
+        caught = error
+      }
+
+      expect(caught).toBe(existingError)
+      expect(caught.cause).toBeUndefined()
+    })
+
+    test('rethrows non-provider errors unchanged', async () => {
+      const bugErrors = [
+        new TypeError("Cannot read properties of undefined (reading 'hash')"),
+        new NotImplementedError('getTransaction'),
+        makeError('invalid argument', 'INVALID_ARGUMENT', { argument: 'hash', value: HASH }),
+        new Error('Unexpected internal bug')
+      ]
+
+      for (const bugError of bugErrors) {
+        const provider = {
+          getTransaction: jest.fn().mockRejectedValue(bugError)
+        }
+        const account = new WalletAccountReadOnlyEvm(ADDRESS, { provider })
+
+        let caught
+        try {
+          await account.getTransaction(HASH)
+        } catch (error) {
+          caught = error
+        }
+
+        expect(caught).toBe(bugError)
+        expect(caught).not.toBeInstanceOf(ProviderError)
+      }
+    })
+  })
+
+  describe('waitForTransaction', () => {
+    const HASH = '0xdef456abc123def456abc123def456abc123def456abc123def456abc123def4'
+
+    function receiptResponse (hash, { status = '0x1', blockNumber = '0xa' } = {}) {
+      return {
+        transactionHash: hash,
+        transactionIndex: '0x0',
+        blockHash: '0x' + '22'.repeat(32),
+        blockNumber,
+        from: ADDRESS,
+        to: SPENDER_ADDRESS,
+        contractAddress: null,
+        gasUsed: '0x5208',
+        cumulativeGasUsed: '0x5208',
+        effectiveGasPrice: '0x77359400',
+        logsBloom: '0x' + '00'.repeat(256),
+        logs: [],
+        status,
+        type: '0x2'
+      }
+    }
+
+    test('recovers after transient RPC failures and resolves once the provider recovers', async () => {
+      let poll = 0
+      const receipt = {
+        status: 1,
+        blockNumber: 10,
+        fee: 21_000n * 2_000_000_000n,
+        confirmations: jest.fn().mockResolvedValue(1)
+      }
+      const provider = {
+        getTransaction: jest.fn(async () => {
+          poll++
+          if (poll === 1) throw new TypeError('fetch failed')
+          if (poll === 2) {
+            throw makeError('server response 503', 'SERVER_ERROR', {
+              request: 'http://127.0.0.1:8545',
+              response: { statusCode: 503 }
+            })
+          }
+          return null
+        }),
+        getTransactionReceipt: jest.fn().mockResolvedValue(receipt),
+        getBlock: jest.fn().mockResolvedValue({ number: 5 })
+      }
+
+      const account = new WalletAccountReadOnlyEvm(ADDRESS, { provider })
+      const info = await account.waitForTransaction(HASH, { interval: 5, timeout: 2000 })
+
+      expect(poll).toBe(3)
+      expect(info.hash).toBe(HASH)
+      expect(info.finality).toBe('confirmed')
+      expect(info.success).toBe(true)
+      expect(info.confirmations).toBe(1)
+      expect(info.receipt).toBe(receipt)
+    })
+
+    test('rejects with ProviderError after exhausting maxPollErrors consecutive provider failures', async () => {
+      const rawError = makeError('server response 503', 'SERVER_ERROR', {
+        request: 'http://127.0.0.1:8545',
+        response: { statusCode: 503 }
+      })
+      const getTransaction = jest.fn().mockRejectedValue(rawError)
+      const account = new WalletAccountReadOnlyEvm(ADDRESS, { provider: { getTransaction } })
+
+      let caught
+      try {
+        await account.waitForTransaction(HASH, { interval: 5, timeout: 2000, maxPollErrors: 3 })
+      } catch (error) {
+        caught = error
+      }
+
+      expect(getTransaction).toHaveBeenCalledTimes(4)
+      expect(caught).toBeInstanceOf(ProviderError)
+      expect(caught.reason).toBe(ProviderErrorReason.INTERNAL_SERVER_ERROR)
+      expect(caught.cause).toBe(rawError)
+    })
+
+    test('rethrows non-provider errors immediately on the first poll', async () => {
+      const bugError = new TypeError("Cannot read properties of undefined (reading 'from')")
+      const getTransaction = jest.fn().mockRejectedValue(bugError)
+      const account = new WalletAccountReadOnlyEvm(ADDRESS, { provider: { getTransaction } })
+
+      let caught
+      try {
+        await account.waitForTransaction(HASH, { interval: 5, timeout: 2000, maxPollErrors: 3 })
+      } catch (error) {
+        caught = error
+      }
+
+      expect(getTransaction).toHaveBeenCalledTimes(1)
+      expect(caught).toBe(bugError)
+    })
+
+    test('tolerates HTTP 503 and dropped connections over real JSON-RPC and recovers when the server comes back', async () => {
+      let failedRequests = 0
+      const server = http.createServer((req, res) => {
+        let body = ''
+        req.on('data', chunk => { body += chunk })
+        req.on('end', () => {
+          if (failedRequests === 0) {
+            failedRequests++
+            res.statusCode = 503
+            res.end()
+            return
+          }
+
+          if (failedRequests === 1) {
+            failedRequests++
+            req.socket.destroy()
+            return
+          }
+
+          const payload = JSON.parse(body)
+          const respond = (item) => {
+            switch (item.method) {
+              case 'eth_getTransactionByHash':
+                return { jsonrpc: '2.0', id: item.id, result: null }
+              case 'eth_getTransactionReceipt':
+                return { jsonrpc: '2.0', id: item.id, result: receiptResponse(item.params[0]) }
+              case 'eth_blockNumber':
+                return { jsonrpc: '2.0', id: item.id, result: '0xa' }
+              case 'eth_getBlockByNumber':
+                return { jsonrpc: '2.0', id: item.id, result: { ...DUMMY_BLOCK, number: '0x5' } }
+              default:
+                return { jsonrpc: '2.0', id: item.id, error: { code: -32601, message: 'Method not found' } }
+            }
+          }
+
+          const responsePayload = Array.isArray(payload) ? payload.map(respond) : respond(payload)
+          res.statusCode = 200
+          res.setHeader('content-type', 'application/json')
+          res.end(JSON.stringify(responsePayload))
+        })
+      })
+
+      await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))
+      const { port } = server.address()
+      const account = new WalletAccountReadOnlyEvm(ADDRESS, {
+        provider: `http://127.0.0.1:${port}`,
+        chainId: 1
+      })
+
+      try {
+        // Use an interval above ethers's default 250ms provider read cache so each poll hits the server.
+        const info = await account.waitForTransaction(HASH, { interval: 300, timeout: 5000 })
+
+        expect(failedRequests).toBe(2)
+        expect(info.hash).toBe(HASH)
+        expect(info.finality).toBe('confirmed')
+        expect(info.success).toBe(true)
+        expect(info.confirmations).toBe(1)
+      } finally {
+        account._provider.destroy()
+        server.closeAllConnections?.()
+        await new Promise(resolve => server.close(resolve))
+      }
+    })
+
+    test('gives up after 4 polls with ProviderError against a real HTTP 503 JSON-RPC server', async () => {
+      let requests = 0
+      const server = http.createServer((req, res) => {
+        requests++
+        res.statusCode = 503
+        res.end()
+      })
+
+      await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))
+      const { port } = server.address()
+      const account = new WalletAccountReadOnlyEvm(ADDRESS, {
+        provider: `http://127.0.0.1:${port}`,
+        chainId: 1
+      })
+
+      try {
+        let caught
+        try {
+          // Use an interval above ethers's default 250ms provider read cache so each poll hits the server.
+          await account.waitForTransaction(HASH, { interval: 300, timeout: 5000 })
+        } catch (error) {
+          caught = error
+        }
+
+        expect(requests).toBe(4)
+        expect(caught).toBeInstanceOf(ProviderError)
+        expect(caught.reason).toBe(ProviderErrorReason.INTERNAL_SERVER_ERROR)
+        expect(caught.cause?.code).toBe('SERVER_ERROR')
+      } finally {
+        account._provider.destroy()
+        server.closeAllConnections?.()
+        await new Promise(resolve => server.close(resolve))
+      }
+    })
+
+    test('translates the error to ProviderError when all failover providers fail', async () => {
+      const err1 = new TypeError('fetch failed')
+      const err2 = makeError('server response 503', 'SERVER_ERROR', {
+        request: 'http://127.0.0.1:8546',
+        response: { statusCode: 503 }
+      })
+      const p1 = { getTransaction: jest.fn().mockRejectedValue(err1) }
+      const p2 = { getTransaction: jest.fn().mockRejectedValue(err2) }
+
+      const account = new WalletAccountReadOnlyEvm(ADDRESS, {
+        provider: [p1, p2],
+        retries: 1
+      })
+
+      let caught
+      try {
+        await account.waitForTransaction(HASH, { interval: 5, timeout: 2000, maxPollErrors: 1 })
+      } catch (error) {
+        caught = error
+      }
+
+      expect(p1.getTransaction).toHaveBeenCalledTimes(2)
+      expect(p2.getTransaction).toHaveBeenCalledTimes(2)
+      expect(caught).toBeInstanceOf(ProviderError)
+      expect(caught.reason).toBe(ProviderErrorReason.NETWORK_ERROR)
+      expect(caught.cause).toBe(err1)
     })
   })
 

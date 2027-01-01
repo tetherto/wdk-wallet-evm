@@ -147,6 +147,7 @@ export default class WalletAccountReadOnlyEvm extends WalletAccountReadOnly {
      * @throws {ProviderRequiredError} If the wallet is not connected to a provider.
      * @throws {ValueError} If the hash is not a valid transaction hash.
      * @throws {NoSuchElementError} If no transaction has been found for the given hash.
+     * @throws {ProviderError} If the provider fails to fetch the transaction.
      */
     getTransaction(hash: string): Promise<TransactionReceipt & EvmTransactionDetails>;
     /**
