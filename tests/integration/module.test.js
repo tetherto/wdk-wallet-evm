@@ -442,6 +442,30 @@ describe('@tetherto/wdk-wallet-evm', () => {
     })
   })
 
+  test('should delegate an account to a contract that cannot receive plain calls', async () => {
+    const account = await wallet.getAccount(0)
+
+    // Mined by hand, because an automining hardhat node returns an error instead of the hash when a raw transaction reverts.
+    await provider.send('evm_setAutomine', [false])
+
+    try {
+      const { hash } = await account.delegate(testToken.target)
+
+      await provider.send('evm_mine', [])
+
+      const { status } = await provider.getTransactionReceipt(hash)
+
+      expect(status).toBe(0)
+    } finally {
+      await provider.send('evm_setAutomine', [true])
+    }
+
+    expect(await account.getDelegation()).toEqual({
+      isDelegated: true,
+      delegateAddress: testToken.target.toLowerCase()
+    })
+  })
+
   test('should approve tokens for a spender and read back the allowance', async () => {
     const account = await wallet.getAccount(0)
 

@@ -199,9 +199,9 @@ export default class WalletAccountEvm extends WalletAccountReadOnlyEvm implement
     /**
      * Delegates this EOA to a smart contract via an ERC-7702 type 4 transaction.
      *
-     * The transaction is sent to the EOA itself with zero value and no data.
-     * A fixed gas limit is used because `eth_estimateGas` may revert when
-     * the delegate contract lacks a `receive`/`fallback` function.
+     * The transaction is sent to the EOA itself with zero value, no data and a fixed gas limit, without being simulated.
+     * When the delegate contract lacks a `receive`/`fallback` function, the transaction reverts on-chain but the delegation
+     * still takes effect.
      *
      * The chain id is taken from the wallet config, else the provider. When the config also passes a pre-built provider,
      * the configured chain id is checked against that provider's network before anything is signed.

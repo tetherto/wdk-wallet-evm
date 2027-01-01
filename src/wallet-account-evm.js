@@ -491,9 +491,9 @@ export default class WalletAccountEvm extends WalletAccountReadOnlyEvm {
   /**
    * Delegates this EOA to a smart contract via an ERC-7702 type 4 transaction.
    *
-   * The transaction is sent to the EOA itself with zero value and no data.
-   * A fixed gas limit is used because `eth_estimateGas` may revert when
-   * the delegate contract lacks a `receive`/`fallback` function.
+   * The transaction is sent to the EOA itself with zero value, no data and a fixed gas limit, without being simulated.
+   * When the delegate contract lacks a `receive`/`fallback` function, the transaction reverts on-chain but the delegation
+   * still takes effect.
    *
    * The chain id is taken from the wallet config, else the provider. When the config also passes a pre-built provider,
    * the configured chain id is checked against that provider's network before anything is signed.
@@ -530,7 +530,6 @@ export default class WalletAccountEvm extends WalletAccountReadOnlyEvm {
       }
     }
 
-    // Checked before signing, because sendTransaction shares the signed authorization with the node to estimate the gas.
     const { maxFeePerGas, maxPriorityFeePerGas } = await this._provider.getFeeData()
     const fee = WalletAccountEvm._getMaxFee({ gasLimit: DELEGATION_TX_GAS_LIMIT, maxFeePerGas })
 
@@ -543,9 +542,12 @@ export default class WalletAccountEvm extends WalletAccountReadOnlyEvm {
       nonce: nonce + 1
     })
 
-    return await this.sendTransaction({
+    // Not sent through sendTransaction, which would share the signed authorization with the node to estimate the gas,
+    // and throw without sending the transaction if the estimation reverts.
+    const signed = await this._signer.signTransaction({
+      from: address,
       type: 4,
-      chainId,
+      chainId: auth.chainId,
       nonce,
       to: address,
       value: 0,
@@ -554,6 +556,9 @@ export default class WalletAccountEvm extends WalletAccountReadOnlyEvm {
       maxPriorityFeePerGas,
       authorizationList: [auth]
     })
+    const hash = await this._provider.send('eth_sendRawTransaction', [signed])
+
+    return { hash, fee }
   }
 
   /**

@@ -348,7 +348,7 @@ export type EvmWalletConfig = {
      */
     transferMaxFee?: number | bigint;
     /**
-     * - The maximum fee amount for sendTransaction and signTransaction operations.
+     * - The maximum fee amount for sendTransaction, signTransaction, approve, delegate and revokeDelegation operations.
      */
     transactionMaxFee?: number | bigint;
 };

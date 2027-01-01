@@ -93,7 +93,7 @@ import FailoverProvider from '@tetherto/wdk-failover-provider'
  * @property {number} [retries] - If set and if 'provider' is a list of urls or EIP 1193 providers, the number of additional retry attempts after the initial call fails. Total attempts = `1 + retries`. For example, `retries: 3` with 4 providers will try each provider once before throwing. If `retries` exceeds the number of providers, the failover will loop back and retry already-failed providers in round-robin order. Default: 3.
  * @property {number} [chainId] - The chain ID of the network. When provided, skips automatic chain ID detection from the provider, except for an already-built provider passed in `provider`, which is reused with its own network configuration.
  * @property {number | bigint} [transferMaxFee] - The maximum fee amount for transfer operations.
- * @property {number | bigint} [transactionMaxFee] - The maximum fee amount for sendTransaction and signTransaction operations.
+ * @property {number | bigint} [transactionMaxFee] - The maximum fee amount for sendTransaction, signTransaction, approve, delegate and revokeDelegation operations.
  */
 
 const DELEGATION_DESIGNATOR_PREFIX = '0xef0100'

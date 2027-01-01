@@ -1219,7 +1219,6 @@ describe('WalletAccountEvm', () => {
       await expect(promise).rejects.toThrow('Exceeded maximum fee cost for transaction operation.')
 
       expect(signAuthorization).not.toHaveBeenCalled()
-      expect(provider.request).not.toHaveBeenCalledWith(expect.objectContaining({ method: 'eth_estimateGas' }))
       expect(provider.sentRawTransactions).toEqual([])
     })
 
@@ -1228,9 +1227,9 @@ describe('WalletAccountEvm', () => {
 
       const eip1193 = createProvider({
         eth_getBlockByNumber: () => ({ ...DUMMY_BLOCK, baseFeePerGas }),
-        eth_estimateGas: () => {
+        eth_getTransactionCount: () => {
           baseFeePerGas = toQuantity(BigInt(DUMMY_BLOCK.baseFeePerGas) * 2n)
-          return toQuantity(MOCKED_AUTH_LIST_GAS)
+          return '0x0'
         }
       })
       const account = new WalletAccountEvm(SEED_PHRASE, "0'/0/0", {
@@ -1246,6 +1245,20 @@ describe('WalletAccountEvm', () => {
       const transaction = Transaction.from(eip1193.sentRawTransactions[0])
       expect(transaction.maxFeePerGas).toBe(MOCKED_FEE_RATE)
       expect(transaction.maxPriorityFeePerGas).toBe(1_000_000_000n)
+    })
+
+    test('should send the delegation without simulating it', async () => {
+      const provider = createProvider({ eth_estimateGas: () => { throw new Error('execution reverted') } })
+      const account = new WalletAccountEvm(SEED_PHRASE, "0'/0/0", { provider })
+
+      const { hash, fee } = await account.delegate(DELEGATE_CONTRACT_ADDRESS)
+
+      expect(hash).toBe(DUMMY_TX_HASH)
+      expect(fee).toBe(MOCKED_AUTH_LIST_GAS * MOCKED_FEE_RATE)
+
+      const transaction = Transaction.from(provider.sentRawTransactions[0])
+      expect(transaction.gasLimit).toBe(MOCKED_AUTH_LIST_GAS)
+      expect(transaction.authorizationList[0].address).toBe(DELEGATE_CONTRACT_ADDRESS)
     })
   })
 
@@ -1293,7 +1306,6 @@ describe('WalletAccountEvm', () => {
       await expect(promise).rejects.toThrow('Exceeded maximum fee cost for transaction operation.')
 
       expect(signAuthorization).not.toHaveBeenCalled()
-      expect(provider.request).not.toHaveBeenCalledWith(expect.objectContaining({ method: 'eth_estimateGas' }))
       expect(provider.sentRawTransactions).toEqual([])
     })
   })
