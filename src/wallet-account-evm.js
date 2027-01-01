@@ -530,7 +530,10 @@ export default class WalletAccountEvm extends WalletAccountReadOnlyEvm {
       }
     }
 
-    const { maxFeePerGas, maxPriorityFeePerGas } = await this._provider.getFeeData()
+    // Ethers leaves the eip-1559 fees null when the base fee is 0, as on bnb smart chain.
+    const feeData = await this._provider.getFeeData()
+    const maxFeePerGas = feeData.maxFeePerGas ?? feeData.gasPrice
+    const maxPriorityFeePerGas = feeData.maxPriorityFeePerGas ?? feeData.gasPrice
     const fee = WalletAccountEvm._getMaxFee({ gasLimit: DELEGATION_TX_GAS_LIMIT, maxFeePerGas })
 
     this._assertMaxFee(fee, this._config.transactionMaxFee, 'Exceeded maximum fee cost for transaction operation.')

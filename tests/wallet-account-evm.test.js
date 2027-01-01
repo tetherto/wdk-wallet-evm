@@ -1247,6 +1247,20 @@ describe('WalletAccountEvm', () => {
       expect(transaction.maxPriorityFeePerGas).toBe(1_000_000_000n)
     })
 
+    test('should use the gas price for both fees on a chain with a base fee of 0', async () => {
+      const provider = createProvider({ eth_getBlockByNumber: () => ({ ...DUMMY_BLOCK, baseFeePerGas: '0x0' }) })
+      const account = new WalletAccountEvm(SEED_PHRASE, "0'/0/0", { provider })
+
+      const { hash, fee } = await account.delegate(DELEGATE_CONTRACT_ADDRESS)
+
+      expect(hash).toBe(DUMMY_TX_HASH)
+      expect(fee).toBe(MOCKED_AUTH_LIST_GAS * 1_000_000_000n)
+
+      const transaction = Transaction.from(provider.sentRawTransactions[0])
+      expect(transaction.maxFeePerGas).toBe(1_000_000_000n)
+      expect(transaction.maxPriorityFeePerGas).toBe(1_000_000_000n)
+    })
+
     test('should send the delegation without simulating it', async () => {
       const provider = createProvider({ eth_estimateGas: () => { throw new Error('execution reverted') } })
       const account = new WalletAccountEvm(SEED_PHRASE, "0'/0/0", { provider })
