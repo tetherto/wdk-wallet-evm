@@ -147,6 +147,7 @@ export default class WalletAccountReadOnlyEvm extends WalletAccountReadOnly {
      * @throws {ProviderRequiredError} If the wallet is not connected to a provider.
      * @throws {ValueError} If the hash is not a valid transaction hash.
      * @throws {NoSuchElementError} If no transaction has been found for the given hash.
+     * @throws {ProviderError} If the provider fails to fetch the transaction. Its reason is a `ProviderErrorReason`, or `'TOO_MANY_REQUESTS'` if the requests are rate limited.
      */
     getTransaction(hash: string): Promise<TransactionReceipt & EvmTransactionDetails>;
     /**
@@ -155,6 +156,9 @@ export default class WalletAccountReadOnlyEvm extends WalletAccountReadOnly {
      * @param {string} hash - The transaction's hash.
      * @param {WaitForTransactionOptions} [options] - The wait options.
      * @returns {Promise<TransactionReceipt & EvmTransactionDetails>} The terminal receipt: the finality target reached (inspect `success` to tell success from revert), or `dropped`.
+     * @throws {ValueError} If the hash is not a valid transaction hash.
+     * @throws {ProviderRequiredError} If the wallet is not connected to a provider.
+     * @throws {ProviderError} If the provider fails to fetch the transaction more than `maxPollErrors` times in a row. Its reason is a `ProviderErrorReason`, or `'TOO_MANY_REQUESTS'` if the requests are rate limited.
      * @throws {TimeoutError} If the target is not reached before the timeout.
      */
     waitForTransaction(hash: string, options?: WaitForTransactionOptions): Promise<TransactionReceipt & EvmTransactionDetails>;

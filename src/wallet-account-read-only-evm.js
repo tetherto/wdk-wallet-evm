@@ -19,6 +19,7 @@ import { WalletAccountReadOnly, NoSuchElementError, ProviderRequiredError, Value
 import { BrowserProvider, Contract, Interface, isError, isHexString, JsonRpcProvider, Network, Signature, toQuantity, verifyMessage, verifyTypedData } from 'ethers'
 
 import { multicall } from './multicall.js'
+import { toProviderError } from './provider-error.js'
 
 import FailoverProvider from '@tetherto/wdk-failover-provider'
 
@@ -398,6 +399,7 @@ export default class WalletAccountReadOnlyEvm extends WalletAccountReadOnly {
    * @throws {ProviderRequiredError} If the wallet is not connected to a provider.
    * @throws {ValueError} If the hash is not a valid transaction hash.
    * @throws {NoSuchElementError} If no transaction has been found for the given hash.
+   * @throws {ProviderError} If the provider fails to fetch the transaction. Its reason is a `ProviderErrorReason`, or `'TOO_MANY_REQUESTS'` if the requests are rate limited.
    */
   async getTransaction (hash) {
     if (!this._provider) {
@@ -408,39 +410,43 @@ export default class WalletAccountReadOnlyEvm extends WalletAccountReadOnly {
       throw new ValueError(`Invalid transaction hash: '${hash}'.`)
     }
 
-    const transaction = await this._provider.getTransaction(hash)
+    try {
+      const transaction = await this._provider.getTransaction(hash)
 
-    // Check the nonce before the receipt, so a transaction mined in between is not reported as dropped.
-    const replaced = transaction && transaction.blockNumber == null
-      ? await this._isReplaced(transaction)
-      : false
+      // Check the nonce before the receipt, so a transaction mined in between is not reported as dropped.
+      const replaced = transaction && transaction.blockNumber == null
+        ? await this._isReplaced(transaction)
+        : false
 
-    const receipt = await this._provider.getTransactionReceipt(hash)
+      const receipt = await this._provider.getTransactionReceipt(hash)
 
-    if (!transaction && !receipt) {
-      throw new NoSuchElementError(`No transaction found for '${hash}'.`)
-    }
+      if (!transaction && !receipt) {
+        throw new NoSuchElementError(`No transaction found for '${hash}'.`)
+      }
 
-    if (!receipt) {
+      if (!receipt) {
+        return {
+          hash,
+          finality: replaced ? 'dropped' : 'pending',
+          confirmations: 0,
+          receipt: null
+        }
+      }
+
+      const confirmations = await receipt.confirmations()
+      const finalized = await this._isFinalized(receipt.blockNumber)
+
       return {
         hash,
-        finality: replaced ? 'dropped' : 'pending',
-        confirmations: 0,
-        receipt: null
+        finality: finalized ? 'final' : 'confirmed',
+        success: receipt.status === 1,
+        block: receipt.blockNumber,
+        fee: receipt.fee,
+        confirmations,
+        receipt
       }
-    }
-
-    const confirmations = await receipt.confirmations()
-    const finalized = await this._isFinalized(receipt.blockNumber)
-
-    return {
-      hash,
-      finality: finalized ? 'final' : 'confirmed',
-      success: receipt.status === 1,
-      block: receipt.blockNumber,
-      fee: receipt.fee,
-      confirmations,
-      receipt
+    } catch (error) {
+      throw toProviderError(error) ?? error
     }
   }
 
@@ -450,6 +456,9 @@ export default class WalletAccountReadOnlyEvm extends WalletAccountReadOnly {
    * @param {string} hash - The transaction's hash.
    * @param {WaitForTransactionOptions} [options] - The wait options.
    * @returns {Promise<TransactionReceipt & EvmTransactionDetails>} The terminal receipt: the finality target reached (inspect `success` to tell success from revert), or `dropped`.
+   * @throws {ValueError} If the hash is not a valid transaction hash.
+   * @throws {ProviderRequiredError} If the wallet is not connected to a provider.
+   * @throws {ProviderError} If the provider fails to fetch the transaction more than `maxPollErrors` times in a row. Its reason is a `ProviderErrorReason`, or `'TOO_MANY_REQUESTS'` if the requests are rate limited.
    * @throws {TimeoutError} If the target is not reached before the timeout.
    */
   async waitForTransaction (hash, options = {}) {
