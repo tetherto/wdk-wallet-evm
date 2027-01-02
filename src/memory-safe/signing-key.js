@@ -20,9 +20,6 @@ import * as secp256k1 from '@noble/secp256k1'
 
 import { assertArgument, dataLength, getBytesCopy, Signature, SigningKey, toBeHex } from 'ethers'
 
-// eslint-disable-next-line camelcase
-import { sodium_memzero } from 'sodium-universal'
-
 const NULL = '0x0000000000000000000000000000000000000000000000000000000000000000'
 
 secp256k1.etc.hmacSha256Sync = (key, ...messages) => {
@@ -71,7 +68,7 @@ export default class MemorySafeSigningKey extends SigningKey {
 
   dispose () {
     if (this._privateKeyBuffer) {
-      sodium_memzero(this._privateKeyBuffer)
+      this._privateKeyBuffer.fill(0)
       this._privateKeyBuffer = undefined
     }
   }

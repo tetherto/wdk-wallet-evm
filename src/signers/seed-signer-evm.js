@@ -17,9 +17,6 @@ import * as bip39 from 'bip39'
 
 import { DisposalError, ValueError } from '@tetherto/wdk-wallet'
 
-// eslint-disable-next-line camelcase
-import { sodium_memzero } from 'sodium-universal'
-
 import MemorySafeHDNodeWallet from '../memory-safe/hd-node-wallet.js'
 
 /** @typedef {import('./signer-evm.js').ISignerEvm} ISignerEvm */
@@ -67,7 +64,7 @@ export default class SeedSignerEvm {
     }
 
     const root = MemorySafeHDNodeWallet.fromSeed(seed)
-    if (ownsSeed) sodium_memzero(seed)
+    if (ownsSeed) seed.fill(0)
 
     let account
     try {
